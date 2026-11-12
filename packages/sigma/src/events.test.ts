@@ -29,7 +29,7 @@ const GRAPH: Pick<SerializedGraph, "nodes" | "edges"> = {
 describe("Sigma interaction events", () => {
   beforeEach<SigmaTestContext>(async (context) => {
     const graph = new Graph();
-    graph.import(GRAPH);
+    graph.import(structuredClone(GRAPH));
     const container = createElement("div", {
       width: `${STAGE_WIDTH}px`,
       height: `${STAGE_HEIGHT}px`,
@@ -170,6 +170,62 @@ describe("Sigma interaction events", () => {
     // On release, hover falls back to what is really under the cursor
     await simulateMouseEvent(target, "pointerup", away);
     await vi.waitFor(() => expect(sigma.getNodeState("n1").isHovered).toBe(false), { timeout: 5000 });
+  });
+
+  test<SigmaTestContext>("dragging a node should write the attributes returned by dragPositionToAttributes", async ({
+    sigma,
+    graph,
+    target,
+  }) => {
+    sigma.setSetting("enableNodeDrag", true);
+    sigma.setSetting("dragPositionToAttributes", () => ({ x: 42, y: 24 }));
+
+    await hoverNode(sigma, "n1");
+    const start = sigma.graphToViewport(graph.getNodeAttributes("n1") as Coordinates);
+    await simulateMouseEvent(target, "pointerdown", start);
+    await simulateMouseEvent(target, "pointermove", add(start, { x: 20, y: 20 }));
+    await simulateMouseEvent(target, "pointerup", add(start, { x: 20, y: 20 }));
+
+    expect(graph.getNodeAttributes("n1")).toMatchObject({ x: 42, y: 24 });
+  });
+
+  test<SigmaTestContext>("setNodeDragPosition should replace the graph writes", async ({ sigma, graph, target }) => {
+    const written: Coordinates[] = [];
+    sigma.setSetting("enableNodeDrag", true);
+    sigma.setSetting("setNodeDragPosition", (node, position) => {
+      if (node === "n1") written.push(position);
+    });
+
+    await hoverNode(sigma, "n1");
+    const start = sigma.graphToViewport(graph.getNodeAttributes("n1") as Coordinates);
+    await simulateMouseEvent(target, "pointerdown", start);
+    await simulateMouseEvent(target, "pointermove", add(start, { x: 20, y: 20 }));
+    await simulateMouseEvent(target, "pointermove", add(start, { x: 40, y: 40 }));
+    await simulateMouseEvent(target, "pointerup", add(start, { x: 40, y: 40 }));
+
+    // The drag starts on the first move, so its first position is the node's own:
+    expect(written.length).toBe(2);
+    expect(written[0].x).toBeCloseTo(0);
+    expect(written[0].y).toBeCloseTo(0);
+    expect(written[1].x).not.toBeCloseTo(0);
+    expect(graph.getNodeAttributes("n1")).toMatchObject({ x: 0, y: 0 });
+  });
+
+  test<SigmaTestContext>("getNodeDragPosition should replace the graph reads", async ({ sigma, graph, target }) => {
+    const written: Coordinates[] = [];
+    sigma.setSetting("enableNodeDrag", true);
+    sigma.setSetting("getNodeDragPosition", () => ({ x: 100, y: 200 }));
+    sigma.setSetting("setNodeDragPosition", (node, position) => {
+      if (node === "n1") written.push(position);
+    });
+
+    await hoverNode(sigma, "n1");
+    const start = sigma.graphToViewport(graph.getNodeAttributes("n1") as Coordinates);
+    await simulateMouseEvent(target, "pointerdown", start);
+    await simulateMouseEvent(target, "pointermove", add(start, { x: 20, y: 20 }));
+    await simulateMouseEvent(target, "pointerup", add(start, { x: 20, y: 20 }));
+
+    expect(written).toEqual([{ x: 100, y: 200 }]);
   });
 
   test<SigmaTestContext>("touching a node should hover it and cancel other nodes hovering", async ({

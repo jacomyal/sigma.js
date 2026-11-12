@@ -329,11 +329,15 @@ export default class Sigma<
     validateSettings(resolvedSettings);
     if (resolvedSettings.enableNodeDrag) {
       const { xAttribute, yAttribute } = nodeStyleAnalysis;
-      if ((!xAttribute || !yAttribute) && !resolvedSettings.dragPositionToAttributes) {
+      if (
+        (!xAttribute || !yAttribute) &&
+        !resolvedSettings.dragPositionToAttributes &&
+        !resolvedSettings.setNodeDragPosition
+      ) {
         throw new Error(
           "Sigma: `enableNodeDrag` is true but position attribute names could not be inferred from styles. " +
             'Either use attribute bindings for x/y in your node styles (e.g. `x: { attribute: "x" }`), ' +
-            "or provide a `dragPositionToAttributes` setting.",
+            "or provide a `dragPositionToAttributes` or `setNodeDragPosition` setting.",
         );
       }
     }

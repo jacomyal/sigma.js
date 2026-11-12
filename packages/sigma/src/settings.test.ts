@@ -33,4 +33,9 @@ describe("Sigma settings management", () => {
 
     expect(count).toEqual(1);
   });
+
+  test<SigmaTestContext>("it should reject setNodeDragPosition with dragPositionToAttributes", async ({ sigma }) => {
+    sigma.setSetting("setNodeDragPosition", () => {});
+    expect(() => sigma.setSetting("dragPositionToAttributes", () => ({}))).toThrow();
+  });
 });

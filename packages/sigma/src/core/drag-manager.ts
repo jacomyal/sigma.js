@@ -7,17 +7,22 @@
  *
  * @module
  */
-import Graph, { Attributes } from "graphology-types";
+import Graph from "graphology-types";
 
+import { Settings } from "../settings";
 import { Coordinates, MouseCoords } from "../types";
+
+export type DragSettings = Pick<
+  Settings,
+  "getDraggedNodes" | "getNodeDragPosition" | "setNodeDragPosition" | "dragPositionToAttributes"
+>;
 
 type DragSession = {
   node: string;
   allNodes: string[];
   startPosition: Coordinates;
   startNodePositions: Map<string, Coordinates>;
-  xAttr: string;
-  yAttr: string;
+  setPosition: (node: string, position: Coordinates) => void;
 };
 
 export class DragManager {
@@ -36,14 +41,8 @@ export class DragManager {
    * Begin a drag session. Returns false if the drag was cancelled via preventSigmaDefault
    * in the nodeDragStart event.
    */
-  start(
-    node: string,
-    event: MouseCoords,
-    getDraggedNodes: (node: string) => string[],
-    xAttr: string,
-    yAttr: string,
-  ): boolean {
-    const allNodes = getDraggedNodes(node);
+  start(node: string, event: MouseCoords, settings: DragSettings, xAttr: string, yAttr: string): boolean {
+    const allNodes = settings.getDraggedNodes(node);
 
     let cancelled = false;
     this.emit("nodeDragStart", {
@@ -56,21 +55,33 @@ export class DragManager {
     });
     if (cancelled) return false;
 
+    // nodeDragStart handlers may move the dragged nodes, so read positions after them:
+    const { graph } = this;
+    const getPosition =
+      settings.getNodeDragPosition ??
+      ((n: string) => ({
+        x: graph.getNodeAttribute(n, xAttr) as number,
+        y: graph.getNodeAttribute(n, yAttr) as number,
+      }));
     const startNodePositions = new Map<string, Coordinates>();
-    for (const n of allNodes) {
-      startNodePositions.set(n, {
-        x: this.graph.getNodeAttribute(n, xAttr) as number,
-        y: this.graph.getNodeAttribute(n, yAttr) as number,
-      });
-    }
+    for (const n of allNodes) startNodePositions.set(n, getPosition(n));
+
+    const { dragPositionToAttributes } = settings;
+    const setPosition =
+      settings.setNodeDragPosition ??
+      (dragPositionToAttributes
+        ? (n: string, position: Coordinates) => graph.mergeNodeAttributes(n, dragPositionToAttributes(position, n))
+        : (n: string, position: Coordinates) => {
+            graph.setNodeAttribute(n, xAttr, position.x);
+            graph.setNodeAttribute(n, yAttr, position.y);
+          });
 
     this.session = {
       node,
       allNodes,
       startPosition: this.viewportToGraph(event),
       startNodePositions,
-      xAttr,
-      yAttr,
+      setPosition,
     };
 
     this.setNodesState(allNodes, { isDragged: true });
@@ -80,11 +91,8 @@ export class DragManager {
   /**
    * Apply the current pointer position to all dragged nodes.
    */
-  applyMove(
-    event: MouseCoords,
-    dragPositionToAttributes: ((position: Coordinates, node: string) => Partial<Attributes>) | null,
-  ): void {
-    const { allNodes, startNodePositions, startPosition, xAttr, yAttr } = this.session!;
+  applyMove(event: MouseCoords): void {
+    const { allNodes, startNodePositions, startPosition, setPosition } = this.session!;
     const currentPosition = this.viewportToGraph(event);
     const totalDelta = {
       x: currentPosition.x - startPosition.x,
@@ -95,14 +103,7 @@ export class DragManager {
       const startPos = startNodePositions.get(n);
       if (!startPos || !this.graph.hasNode(n)) continue;
 
-      const newPosition = { x: startPos.x + totalDelta.x, y: startPos.y + totalDelta.y };
-
-      if (dragPositionToAttributes) {
-        this.graph.mergeNodeAttributes(n, dragPositionToAttributes(newPosition, n));
-      } else {
-        this.graph.setNodeAttribute(n, xAttr, newPosition.x);
-        this.graph.setNodeAttribute(n, yAttr, newPosition.y);
-      }
+      setPosition(n, { x: startPos.x + totalDelta.x, y: startPos.y + totalDelta.y });
     }
   }
 

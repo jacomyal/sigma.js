@@ -103,12 +103,12 @@ export function bindInteractionHandlers<
     if (dragManager.pendingNode && !dragManager.session) {
       const { xAttribute, yAttribute } = internals.nodeStyleAnalysis;
       const { settings } = internals;
-      dragManager.start(dragManager.pendingNode, event, settings.getDraggedNodes, xAttribute || "x", yAttribute || "y");
+      dragManager.start(dragManager.pendingNode, event, settings, xAttribute || "x", yAttribute || "y");
       dragManager.pendingNode = null;
     }
 
     if (dragManager.session) {
-      dragManager.applyMove(event, internals.settings.dragPositionToAttributes);
+      dragManager.applyMove(event);
       internals.emit("nodeDrag", {
         node: dragManager.session.node,
         allDraggedNodes: dragManager.session.allNodes,

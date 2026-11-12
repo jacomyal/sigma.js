@@ -57,7 +57,10 @@ export interface Settings {
   // Node drag
   enableNodeDrag: boolean;
   getDraggedNodes: (draggedNode: string) => string[];
+  getNodeDragPosition: ((node: string) => Coordinates) | null;
+  setNodeDragPosition: ((node: string, position: Coordinates) => void) | null;
   dragPositionToAttributes: ((position: Coordinates, node: string) => Record<string, unknown>) | null;
+  // Note: setNodeDragPosition and dragPositionToAttributes can't be used both together
 
   // Label rendering optimization
   labelDensity: number;
@@ -73,9 +76,7 @@ export interface Settings {
   enableCameraRotation: boolean;
   enableCameraMouseRotation: boolean;
   cameraPanBoundaries:
-    | null
-    | true
-    | AtLeastOne<{ tolerance: number; boundaries: { x: [number, number]; y: [number, number] } }>;
+    null | true | AtLeastOne<{ tolerance: number; boundaries: { x: [number, number]; y: [number, number] } }>;
   gestureTarget: "graph" | "shared" | "page";
   sharedGestureWheelMessage: string;
   sharedGestureAppleWheelMessage: string;
@@ -132,6 +133,8 @@ export const DEFAULT_SETTINGS: Settings = {
   // Node drag
   enableNodeDrag: false,
   getDraggedNodes: (node: string) => [node],
+  getNodeDragPosition: null,
+  setNodeDragPosition: null,
   dragPositionToAttributes: null,
 
   // Label rendering optimization
@@ -172,6 +175,12 @@ export function validateSettings(settings: Settings): void {
   if (typeof minCameraRatio === "number" && typeof maxCameraRatio === "number" && maxCameraRatio < minCameraRatio) {
     throw new Error(
       "Settings: invalid camera ratio boundaries. Expecting `maxCameraRatio` to be greater than `minCameraRatio`.",
+    );
+  }
+
+  if (settings.setNodeDragPosition && settings.dragPositionToAttributes) {
+    throw new Error(
+      "Settings: `setNodeDragPosition` and `dragPositionToAttributes` cannot be used together. Apply the transform inside `setNodeDragPosition` instead.",
     );
   }
 }
