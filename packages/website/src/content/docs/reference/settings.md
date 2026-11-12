@@ -142,11 +142,13 @@ The `cameraPanBoundaries` setting accepts:
 
 ## Node drag
 
-| Setting                    | Type                                               | Default  | Description                                                                                                                        |
-| -------------------------- | -------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `enableNodeDrag`           | `boolean`                                          | `false`  | Allow users to drag nodes. See the [drag and drop guide](/how-to/interactivity/drag-drop/)                                         |
-| `getDraggedNodes`          | `(node: string) => string[]`                       | `[node]` | Returns the list of nodes to move when a drag starts. Override to implement multi-node drag                                        |
-| `dragPositionToAttributes` | `((pos, node) => Record<string, unknown>) \| null` | `null`   | Transforms the drag position before writing it to the graph. Use for snapping or mapping to non-`x`/`y` attributes. `null` = no-op |
+| Setting                    | Type                                               | Default  | Description                                                                                                                                       |
+| -------------------------- | -------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enableNodeDrag`           | `boolean`                                          | `false`  | Allow users to drag nodes. See the [drag and drop guide](/how-to/interactivity/drag-drop/)                                                        |
+| `getDraggedNodes`          | `(node: string) => string[]`                       | `[node]` | Returns the list of nodes to move when a drag starts. Override to implement multi-node drag                                                       |
+| `dragPositionToAttributes` | `((pos, node) => Record<string, unknown>) \| null` | `null`   | Transforms the drag position before writing it to the graph. Use for snapping or mapping to non-`x`/`y` attributes. `null` = no-op                |
+| `getNodeDragPosition`      | `((node) => Coordinates) \| null`                  | `null`   | Reads a dragged node's position when a drag starts, instead of reading the graph. `null` = read the graph                                         |
+| `setNodeDragPosition`      | `((node, pos) => void) \| null`                    | `null`   | Applies a dragged node's new position, instead of writing the graph. Cannot be combined with `dragPositionToAttributes`. `null` = write the graph |
 
 ## Performance
 

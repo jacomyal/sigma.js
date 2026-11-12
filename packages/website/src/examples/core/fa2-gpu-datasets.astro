@@ -216,6 +216,9 @@
     settings: {
       enableNodeDrag: true,
       autoRescale: "once",
+      // Drags read and move the layout's positions directly, without waiting for backports:
+      getNodeDragPosition: (node) => layout.getNodePosition(node),
+      setNodeDragPosition: (node, position) => layout.setNodePosition(node, position),
     },
   });
 
@@ -227,7 +230,7 @@
     scalingRatio: inferred.scalingRatio ?? 1,
     slowDown: inferred.slowDown ?? 1,
     strongGravityMode: inferred.strongGravityMode ?? false,
-    backportInterval: 0,
+    backportInterval: Infinity,
   });
 
   renderer.on("nodeDragStart", ({ allDraggedNodes }) => {

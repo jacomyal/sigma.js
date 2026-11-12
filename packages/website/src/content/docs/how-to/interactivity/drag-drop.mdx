@@ -168,6 +168,33 @@ When position attributes differ from `x`/`y` (e.g. via styles mapping `x: { attr
 correct attribute names automatically. Use `dragPositionToAttributes` when you need to transform values (snapping,
 scaling) or write to different attributes than the ones used for reading.
 
+### Positions stored outside the graph
+
+When node positions live elsewhere than in the graph (for instance in a GPU layout, while it runs), replace the graph
+reads and writes with `getNodeDragPosition` and `setNodeDragPosition`:
+
+```typescript
+const renderer = new Sigma(graph, container, {
+  settings: {
+    // ...
+    getNodeDragPosition: (node) => store.getPosition(node),
+    setNodeDragPosition: (node, position) => store.setPosition(node, position),
+    // ...
+  },
+});
+```
+
+`getNodeDragPosition` is called once per dragged node, when the drag starts (after `nodeDragStart`).
+`setNodeDragPosition` is called on every pointer move, with the node's absolute new position. It replaces
+`dragPositionToAttributes`, so both cannot be set together: apply transforms such as snapping inside
+`setNodeDragPosition`.
+
+The GPU ForceAtlas2 layout (`@sigma/layout-fa2-gpu`) relies on these settings: its `getNodePosition` and
+`setNodePosition` methods read and move nodes directly in the running simulation, without waiting for positions to be
+synced back to the graph. In the following example, start the layout, then drag nodes while it runs:
+
+<SigmaExample id="core/fa2-gpu-datasets" query="dataset=ca-grqc&iterationsPerFrame=10" controls height="500px" />
+
 ## Events
 
 Three events are available for observing the drag lifecycle. All payloads include `node`, `allDraggedNodes`, and the
