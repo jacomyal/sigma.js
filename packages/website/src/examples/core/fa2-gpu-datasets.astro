@@ -70,6 +70,7 @@
   import { DATASETS } from "../../../scripts/datasets.mjs";
   import { registerControls } from "../_controls";
   import { mountFPSMeter } from "./_fa2-gpu-meter";
+  import { pathLine } from "sigma/rendering";
 
   let layout: ForceAtlas2GPULayout;
 
@@ -209,6 +210,8 @@
 
   const container = document.getElementById("sigma-container") as HTMLElement;
   const renderer = new Sigma(graph, container, {
+    // Override edge paths to remove pathLoop:
+    primitives: { edges: { paths: [pathLine()] } },
     styles: {
       edges: [DEFAULT_STYLES.edges, { color: "#e6e6e6" }],
       nodes: [DEFAULT_STYLES.nodes, { labelVisibility: "hidden" }],
