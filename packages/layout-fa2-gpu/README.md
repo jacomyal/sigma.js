@@ -33,7 +33,7 @@ overlay.hidden = true;
 ## Behavior during a run
 
 - **The layout owns positions.** Sigma renders from the simulation's positions every frame; CPU-side consumers (labels, `graphToViewport`...) are refreshed at each backport (every `backportInterval` ms, 200 by default).
-- **External x/y writes are inputs.** Setting a node's `x`/`y` in graphology while the layout runs moves that node in the simulation, which is what makes dragging nodes during a run work.
+- **External x/y writes are inputs.** Setting a node's `x`/`y` in graphology while the layout runs moves that node in the simulation.
 - **Structural changes stop the run.** Adding or dropping nodes or edges stops the layout (after a final backport of the surviving nodes' positions), and emits `stopped` with reason `"structure"`. Restart it when your changes are done.
 
 ## Fixed nodes
@@ -51,6 +51,21 @@ renderer.on("nodeDragEnd", ({ allDraggedNodes }) =>
 );
 ```
 
+## Node positions and dragging
+
+`layout.getNodePosition(node)` and `layout.setNodePosition(node, { x, y })` read and move a node. During a live run (`start()`), they access the simulation directly: `getNodePosition` reads the GPU synchronously (fine for occasional reads, not for every frame), and `setNodePosition` moves the node at the next frame, without writing to graphology. Otherwise, headless runs (`run()`) included, they read and write graphology.
+
+Plugged into sigma's drag settings, they make dragging nodes during a live run work, independently of the `backportInterval` value:
+
+```typescript
+const layout = new ForceAtlas2GPULayout(renderer);
+renderer.setSettings({
+  enableNodeDrag: true,
+  getNodeDragPosition: (node) => layout.getNodePosition(node),
+  setNodeDragPosition: (node, position) => layout.setNodePosition(node, position),
+});
+```
+
 ## Settings
 
 Standard ForceAtlas2 settings: `linLogMode`, `strongGravityMode`, `outboundAttractionDistribution`, `edgeWeightInfluence`, `scalingRatio`, `gravity`, `slowDown`, `maxForce`.
@@ -59,7 +74,7 @@ GPU-specific settings:
 
 - `quadTreeDepth` (default `"auto"`) and `quadTreeTheta` (default `1`): repulsion is approximated with a Barnes-Hut-like quad-tree, fully computed on GPU. `quadTreeDepth` is the number of grid levels (`"auto"` picks a depth giving roughly one cell per node at the finest level); `quadTreeTheta` (between 0.25 and 1) is the precision parameter — lower thetas are more precise, with a cost growing as 1/theta².
 - `iterationsPerFrame` (default `"auto"`): iterations issued per rendered frame. GPU work only, never blocks the main thread. `"auto"` adapts the count to what the GPU actually sustains (grows while batches complete in time, shrinks when the GPU falls behind); a number pins it. `maxIterationsPerFrame` (default `100`) caps both modes.
-- `backportInterval` (default `200`): minimum delay in ms between two syncs of the positions back to graphology during a live run. `0` syncs on every frame — fine for small-ish graphs, and keeps labels, dragging and coordinate conversions perfectly fresh. `Infinity` disables periodic syncs. A final sync always happens when a run stops.
+- `backportInterval` (default `200`): minimum delay in ms between two syncs of the positions back to graphology during a live run. `0` syncs on every frame — fine for small-ish graphs, and keeps labels and coordinate conversions perfectly fresh. `Infinity` disables periodic syncs. A final sync always happens when a run stops.
 
 ## Events
 

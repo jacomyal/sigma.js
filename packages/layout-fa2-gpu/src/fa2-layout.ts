@@ -1,6 +1,6 @@
 import Sigma from "sigma";
 import { GLStateGuard } from "sigma/rendering";
-import { TypedEventEmitter } from "sigma/types";
+import { Coordinates, TypedEventEmitter } from "sigma/types";
 
 import { DEFAULT_FORCE_ATLAS_2_SETTINGS, ForceAtlas2Settings } from "./consts";
 import { ForceAtlas2Program } from "./programs/force-atlas-2";
@@ -71,9 +71,10 @@ type NodeAttributesUpdatedPayload = {
  *   position consumers (labels, coordinate conversions) lag behind by up to
  *   that interval.
  * - While a run is active, the layout owns positions: external x/y writes to
- *   graphology are forwarded into the simulation (which is what makes
- *   dragging nodes during a run work), and any structural change stops the
- *   run (after a final backport of the surviving nodes).
+ *   graphology are forwarded into the simulation, and any structural change
+ *   stops the run (after a final backport of the surviving nodes).
+ * - getNodePosition() and setNodePosition() access the simulation's positions
+ *   directly during a live run, without waiting for a backport.
  */
 export class ForceAtlas2GPULayout extends TypedEventEmitter<ForceAtlas2GPULayoutEvents> {
   // At most this many issued-but-not-finished batches of iterations. 2 keeps
@@ -102,7 +103,8 @@ export class ForceAtlas2GPULayout extends TypedEventEmitter<ForceAtlas2GPULayout
   private batchFences: WebGLSync[] = [];
   private lastBackportTime = 0;
   private backportPending = false;
-  private pendingMovedNodes = new Set<string>();
+  // Positions to inject at the next frame (graph writes and setNodePosition calls):
+  private pendingMoves = new Map<string, Coordinates>();
   private fixedNodes = new Set<string>();
   private pendingFixedUpdates = new Set<string>();
   private sigmaIndicesDirty = true;
@@ -142,7 +144,7 @@ export class ForceAtlas2GPULayout extends TypedEventEmitter<ForceAtlas2GPULayout
         : payload.type === "merge" || payload.type === "update"
           ? !!payload.data && ("x" in payload.data || "y" in payload.data)
           : true;
-    if (touchesPosition) this.pendingMovedNodes.add(payload.key);
+    if (touchesPosition) this.pendingMoves.set(payload.key, this.readGraphPosition(payload.key));
   };
   constructor(renderer: FA2GPUCompatibleSigma, params: Partial<ForceAtlas2Settings> = {}) {
     super();
@@ -250,6 +252,37 @@ export class ForceAtlas2GPULayout extends TypedEventEmitter<ForceAtlas2GPULayout
   }
 
   /**
+   * Returns a node's current position: the simulation's during a live run
+   * (through a synchronous GPU read, so not for every frame), the graph's
+   * otherwise (headless runs included, since sigma displays the graph then).
+   */
+  public getNodePosition(node: string): Coordinates {
+    const cache = this.nodeDataCache[node];
+    if (this.mode !== "live" || !cache) return this.readGraphPosition(node);
+
+    const pending = this.pendingMoves.get(node);
+    if (pending) return { ...pending };
+
+    let texel: Float32Array;
+    this.guard.save();
+    try {
+      texel = this.fa2Program!.readPositionItemSync(cache.index);
+    } finally {
+      this.guard.restore();
+    }
+    return { x: texel[0], y: texel[1] };
+  }
+
+  /**
+   * Moves a node: in the simulation during a live run (at the next frame,
+   * without writing the graph), in the graph otherwise.
+   */
+  public setNodePosition(node: string, { x, y }: Coordinates): void {
+    if (this.mode === "live" && this.nodeDataCache[node]) this.pendingMoves.set(node, { x, y });
+    else this.renderer.getGraph().mergeNodeAttributes(node, { x, y });
+  }
+
+  /**
    * Stops the run without backporting, and frees every GPU resource. Called
    * automatically when the renderer is killed.
    */
@@ -310,7 +343,7 @@ export class ForceAtlas2GPULayout extends TypedEventEmitter<ForceAtlas2GPULayout
 
     this.bindGraphListeners();
     this.clearBatchFences();
-    this.pendingMovedNodes.clear();
+    this.pendingMoves.clear();
     // Fixed flags are baked into the freshly read metadata:
     this.pendingFixedUpdates.clear();
     this.backportPending = false;
@@ -365,6 +398,8 @@ export class ForceAtlas2GPULayout extends TypedEventEmitter<ForceAtlas2GPULayout
         let positions: Float32Array;
         this.guard.save();
         try {
+          // Moves not injected yet would be overwritten by the backport:
+          this.applyPendingMoves();
           positions = fa2Program.readPositionsSync();
         } finally {
           this.guard.restore();
@@ -573,21 +608,22 @@ export class ForceAtlas2GPULayout extends TypedEventEmitter<ForceAtlas2GPULayout
    * running simulation, and resets the nodes' inertia:
    */
   private applyPendingMoves() {
-    if (!this.pendingMovedNodes.size) return;
+    if (!this.pendingMoves.size) return;
 
-    const graph = this.renderer.getGraph();
     const fa2Program = this.fa2Program!;
-    this.pendingMovedNodes.forEach((node) => {
+    this.pendingMoves.forEach(({ x, y }, node) => {
       const cache = this.nodeDataCache[node];
-      if (!cache || !graph.hasNode(node)) return;
+      if (!cache) return;
 
-      const attributes = graph.getNodeAttributes(node);
-      const x = typeof attributes.x === "number" ? attributes.x : 0;
-      const y = typeof attributes.y === "number" ? attributes.y : 0;
       fa2Program.setPositionItem(cache.index, new Float32Array([x, y, cache.mass, 0]));
       fa2Program.setMovementItem(cache.index, new Float32Array([0, 0, 1, 0]));
     });
-    this.pendingMovedNodes.clear();
+    this.pendingMoves.clear();
+  }
+
+  private readGraphPosition(node: string): Coordinates {
+    const { x, y } = this.renderer.getGraph().getNodeAttributes(node);
+    return { x: typeof x === "number" ? x : 0, y: typeof y === "number" ? y : 0 };
   }
 
   /**

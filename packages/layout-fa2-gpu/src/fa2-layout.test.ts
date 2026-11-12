@@ -238,6 +238,113 @@ describe("ForceAtlas2GPULayout", () => {
     layout.kill();
   }, 20000);
 
+  test<TestContext>("it should read and write node positions in the graph outside a run", async ({ graph, sigma }) => {
+    const layout = new ForceAtlas2GPULayout(sigma);
+    const NODE = "n0-0";
+
+    expect(layout.getNodePosition(NODE)).toEqual({
+      x: graph.getNodeAttribute(NODE, "x"),
+      y: graph.getNodeAttribute(NODE, "y"),
+    });
+
+    layout.setNodePosition(NODE, { x: 3, y: 4 });
+    expect(graph.getNodeAttributes(NODE)).toMatchObject({ x: 3, y: 4 });
+    expect(layout.getNodePosition(NODE)).toEqual({ x: 3, y: 4 });
+
+    layout.kill();
+  });
+
+  test<TestContext>("it should read the simulation's positions during a run", async ({ graph, sigma }) => {
+    const layout = new ForceAtlas2GPULayout(sigma, { iterationsPerFrame: 20, backportInterval: Infinity });
+    const initialPositions = getPositions(graph);
+
+    layout.start();
+    for (let i = 0; i < 5; i++) await waitForRender(sigma);
+
+    // The graph is not backported yet, but the simulation moved:
+    expect(getPositions(graph)).toEqual(initialPositions);
+    const moved = graph.filterNodes((node) => {
+      const { x, y } = layout.getNodePosition(node);
+      return Math.hypot(x - initialPositions[node].x, y - initialPositions[node].y) > 1e-3;
+    });
+    expect(moved.length).toBeGreaterThan(0);
+
+    layout.stop();
+    layout.kill();
+  }, 20000);
+
+  test<TestContext>("it should move nodes in the simulation during a run, without writing the graph", async ({
+    graph,
+    sigma,
+  }) => {
+    const layout = new ForceAtlas2GPULayout(sigma, { iterationsPerFrame: 20, backportInterval: Infinity });
+    const NODE = "n0-0";
+    const initialPosition = { x: graph.getNodeAttribute(NODE, "x"), y: graph.getNodeAttribute(NODE, "y") };
+
+    // Fixed, so that the forces do not move it away from where it is set:
+    layout.setNodeFixed(NODE, true);
+    layout.start();
+    await waitForRender(sigma);
+
+    layout.setNodePosition(NODE, { x: 5, y: 6 });
+    expect(graph.getNodeAttributes(NODE)).toMatchObject(initialPosition);
+    // Not injected yet, but already readable:
+    expect(layout.getNodePosition(NODE)).toEqual({ x: 5, y: 6 });
+
+    for (let i = 0; i < 3; i++) await waitForRender(sigma);
+    const position = layout.getNodePosition(NODE);
+    expect(position.x).toBeCloseTo(5, 4);
+    expect(position.y).toBeCloseTo(6, 4);
+    expect(graph.getNodeAttributes(NODE)).toMatchObject(initialPosition);
+
+    // The final backport brings it to the graph:
+    layout.stop();
+    expect(graph.getNodeAttribute(NODE, "x")).toBeCloseTo(5, 4);
+    expect(graph.getNodeAttribute(NODE, "y")).toBeCloseTo(6, 4);
+
+    layout.kill();
+  }, 20000);
+
+  test<TestContext>("it should not lose a move set right before the run stops", async ({ graph, sigma }) => {
+    const layout = new ForceAtlas2GPULayout(sigma, { iterationsPerFrame: 20, backportInterval: Infinity });
+    const NODE = "n0-0";
+
+    layout.setNodeFixed(NODE, true);
+    layout.start();
+    await waitForRender(sigma);
+
+    layout.setNodePosition(NODE, { x: 7, y: 8 });
+    layout.stop();
+    expect(graph.getNodeAttribute(NODE, "x")).toBeCloseTo(7, 4);
+    expect(graph.getNodeAttribute(NODE, "y")).toBeCloseTo(8, 4);
+
+    layout.kill();
+  }, 20000);
+
+  test<TestContext>("it should read and write node positions in the graph during a headless run", async ({
+    graph,
+    sigma,
+  }) => {
+    const layout = new ForceAtlas2GPULayout(sigma);
+    const NODE = "n0-0";
+
+    layout.setNodeFixed(NODE, true);
+    const done = layout.run();
+    expect(layout.isRunning()).toBe(true);
+
+    layout.setNodePosition(NODE, { x: 7, y: 8 });
+    expect(graph.getNodeAttributes(NODE)).toMatchObject({ x: 7, y: 8 });
+    expect(layout.getNodePosition(NODE)).toEqual({ x: 7, y: 8 });
+
+    // The graph write still reaches the simulation:
+    layout.stop();
+    await done;
+    expect(graph.getNodeAttribute(NODE, "x")).toBeCloseTo(7, 4);
+    expect(graph.getNodeAttribute(NODE, "y")).toBeCloseTo(8, 4);
+
+    layout.kill();
+  }, 20000);
+
   test<TestContext>('it should run an exact iterations count in "auto" mode too', async ({ sigma }) => {
     // Default settings: iterationsPerFrame is "auto":
     const layout = new ForceAtlas2GPULayout(sigma);

@@ -248,8 +248,21 @@ export class ForceAtlas2Program {
    * stall: used once, when a run finishes).
    */
   public readPositionsSync(): Float32Array {
-    const { gl } = this;
     const size = this.nodesTextureSize;
+    return this.readPositionsRegionSync(0, 0, size, size);
+  }
+
+  /**
+   * Synchronously reads one node's position texel (a pipeline stall too, so
+   * only for occasional reads, like a drag start).
+   */
+  public readPositionItemSync(itemIndex: number): Float32Array {
+    const size = this.nodesTextureSize;
+    return this.readPositionsRegionSync(itemIndex % size, Math.floor(itemIndex / size), 1, 1);
+  }
+
+  private readPositionsRegionSync(x: number, y: number, width: number, height: number): Float32Array {
+    const { gl } = this;
 
     const framebuffer = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
@@ -260,9 +273,9 @@ export class ForceAtlas2Program {
       throw new Error("ForceAtlas2Program: failed to create framebuffer for reading positions");
     }
 
-    const positions = new Float32Array(size * size * 4);
+    const positions = new Float32Array(width * height * 4);
     gl.pixelStorei(gl.PACK_ALIGNMENT, 1);
-    gl.readPixels(0, 0, size, size, gl.RGBA, gl.FLOAT, positions);
+    gl.readPixels(x, y, width, height, gl.RGBA, gl.FLOAT, positions);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.deleteFramebuffer(framebuffer);
