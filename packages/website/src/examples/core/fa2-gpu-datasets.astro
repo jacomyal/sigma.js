@@ -69,6 +69,7 @@
 
   import { DATASETS } from "../../../scripts/datasets.mjs";
   import { registerControls } from "../_controls";
+  import { mountFPSMeter } from "./_fa2-gpu-meter";
 
   let layout: ForceAtlas2GPULayout;
 
@@ -237,5 +238,6 @@
   });
 
   layout.on("stopped", () => setToggle("fa2", false));
+  mountFPSMeter(renderer, layout);
   setDisabled("fa2", false);
 </script>

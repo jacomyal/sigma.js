@@ -17,6 +17,7 @@
   import Sigma, { DEFAULT_STYLES } from "sigma";
 
   import { registerControls } from "../_controls";
+  import { mountFPSMeter } from "./_fa2-gpu-meter";
 
   const rng = seedrandom("sigma");
 
@@ -92,4 +93,5 @@
   });
 
   layout.on("stopped", () => setToggle("fa2", false));
+  mountFPSMeter(renderer, layout);
 </script>
