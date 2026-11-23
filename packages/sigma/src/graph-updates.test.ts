@@ -524,3 +524,17 @@ describe("Data texture slots (regression)", () => {
     expect(sigma["internals"].edgeDataTexture!.getHighWaterMark()).toBe(99);
   });
 });
+
+describe("setGraph with parallel edges", () => {
+  test("groups the parallel edges of the new graph", () => {
+    const sigma = mount(createTestGraph());
+    const next = new MultiGraph();
+    next.addNode("a", { x: 0, y: 0 });
+    next.addNode("b", { x: 1, y: 1 });
+    next.addEdgeWithKey("p1", "a", "b");
+    next.addEdgeWithKey("p2", "a", "b");
+    sigma.setGraph(next);
+
+    expect(sigma.getEdgeState("p1").parallelCount).toBe(2);
+  });
+});
