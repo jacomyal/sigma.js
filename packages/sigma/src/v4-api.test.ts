@@ -2,7 +2,7 @@
  * Unit tests for the v4 API (primitives and styles integration).
  */
 import Graph from "graphology";
-import Sigma, { DEFAULT_EDGE_DEPTH_LAYERS, DEFAULT_NODE_DEPTH_LAYERS } from "sigma";
+import Sigma, { DEFAULT_EDGE_DEPTH_LAYERS, DEFAULT_NODE_DEPTH_LAYERS, DEFAULT_STYLES } from "sigma";
 import { layerFill, sdfCircle } from "sigma/rendering";
 import { createElement } from "sigma/utils";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
@@ -499,6 +499,63 @@ describe("Sigma v4 API", () => {
 
       sigma.kill();
     });
+  });
+});
+
+describe("Edge draw order", () => {
+  // Position of each edge in the edge program, which is its draw order.
+  function positions(sigma: Sigma, edges: string[]): number[] {
+    const texture = sigma["internals"].edgeDataTexture!;
+    return edges.map((edge) => sigma["edgePositions"][texture.getIndex(edge)]);
+  }
+
+  function createChain(zIndices: number[]): Graph {
+    const graph = new Graph();
+    zIndices.forEach((_, i) => graph.addNode(`n${i}`, { x: i, y: 0 }));
+    graph.addNode(`n${zIndices.length}`, { x: zIndices.length, y: 0 });
+    zIndices.forEach((z, i) => graph.addEdgeWithKey(`e${i}`, `n${i}`, `n${i + 1}`, { z }));
+    return graph;
+  }
+
+  const styles = { nodes: DEFAULT_STYLES.nodes, edges: [DEFAULT_STYLES.edges, { zIndex: { attribute: "z" } }] };
+
+  test<SigmaTestContext>("edges with equal zIndex keep the graph order", ({ container }) => {
+    const sigma = new Sigma(createChain([0, 0, 0]), container, { styles });
+    expect(positions(sigma, ["e0", "e1", "e2"])).toEqual([0, 1, 2]);
+    sigma.kill();
+  });
+
+  test<SigmaTestContext>("edges are sorted by zIndex within a depth layer", ({ container }) => {
+    const sigma = new Sigma(createChain([2, 0, 1]), container, { styles });
+    expect(positions(sigma, ["e1", "e2", "e0"])).toEqual([0, 1, 2]);
+    sigma.kill();
+  });
+
+  test<SigmaTestContext>("updating an edge's zIndex reorders it", async ({ container }) => {
+    const graph = createChain([0, 0, 0]);
+    const sigma = new Sigma(graph, container, { styles });
+
+    graph.setEdgeAttribute("e0", "z", 5);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+
+    expect(positions(sigma, ["e1", "e2", "e0"])).toEqual([0, 1, 2]);
+    sigma.kill();
+  });
+
+  test<SigmaTestContext>("an edge added with an invalid depth leaves no edge data", ({ container }) => {
+    const graph = createChain([0]);
+    const sigma = new Sigma(graph, container, {
+      styles: {
+        nodes: DEFAULT_STYLES.nodes,
+        edges: [DEFAULT_STYLES.edges, { depth: { attribute: "layer" } as unknown as "edges" }],
+      },
+    });
+
+    graph.addNode("n2", { x: 2, y: 0 });
+    expect(() => graph.addEdgeWithKey("bad", "n1", "n2", { layer: "notARealLayer" })).toThrow(/depth layer/);
+    const texture = sigma["internals"].edgeDataTexture!;
+    expect(sigma["internals"].edgeData[texture.getIndex("bad")]).toBeUndefined();
+    sigma.kill();
   });
 });
 

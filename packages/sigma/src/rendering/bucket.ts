@@ -2,9 +2,8 @@
  * Sigma.js Depth Buckets
  * ======================
  *
- * Groups item keys (nodes or edges) by their `depth` string. Sigma owns one
- * collection per item kind and, at render time, queries each depth in
- * `depthLayers` order to obtain its items sorted by `zIndex`.
+ * Groups node keys by their `depth` string. At render time, sigma queries each
+ * depth in `depthLayers` order to obtain its nodes sorted by `zIndex`.
  * @module
  */
 

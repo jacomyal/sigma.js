@@ -124,6 +124,24 @@ const NODE_DATA_TEXTURE_UNIT = 3;
 // Texture unit for the shared edge data texture (source/target indices, thickness, curvature, etc.)
 const EDGE_DATA_TEXTURE_UNIT = 4;
 
+/**
+ * Stable sort of `order[start, end)` by the slots' zIndex. Skips the sort when
+ * all zIndex values are equal, which is the common case.
+ */
+function sortSlotsByZIndex(
+  order: Uint32Array,
+  start: number,
+  end: number,
+  data: ({ zIndex: number } | undefined)[],
+): void {
+  const zIndex = data[order[start]]!.zIndex;
+  let i = start + 1;
+  while (i < end && data[order[i]]!.zIndex === zIndex) i++;
+  if (i === end) return;
+  const sorted = Array.from(order.subarray(start, end)).sort((a, b) => data[a]!.zIndex - data[b]!.zIndex);
+  order.set(sorted, start);
+}
+
 /** A custom WebGL layer program; see {@link Sigma#addCustomLayerProgram}. */
 type CustomLayerProgram = {
   render(params: RenderParams): void;
@@ -257,17 +275,16 @@ export default class Sigma<
   // WebGL Labels (SDF-based rendering)
   private sdfAtlas: SDFAtlasManager | null = null;
 
-  // Per-depth buckets; each collection owns its items' depth placement
-  private itemBuckets: Record<"nodes" | "edges", DepthBucketCollection>;
+  // Per-depth node buckets; the collection owns the nodes' depth placement
+  private nodeBuckets: DepthBucketCollection;
   // Track {offset, count} fragment ranges per depth for range-rendering
   private depthRanges: { nodes: DepthRanges; edges: DepthRanges } = { nodes: {}, edges: {} };
-  // Depth assigned to each item during the last process() call
-  private nodeBaseDepth: Record<string, string> = {};
-  private edgeBaseDepth: Record<string, string> = {};
+  private depthLayerIndex: Map<string, number> = new Map();
 
   // Per-edge data, indexed by the edge's slot (its edgeDataTexture row), so
   // that processing edges needs no lookup by key.
   private edgeIsParallel: boolean[] = [];
+  private edgeDepths: number[] = [];
   // Position in the edge program, -1 until processed
   private edgePositions: number[] = [];
   // Node display data by nodeDataTexture row, for the edge pipeline
@@ -377,10 +394,8 @@ export default class Sigma<
         `Sigma: depthLayers must include ${DEFAULT_EDGE_DEPTH_LAYERS.join(", ")} for the built-in edge styles.`,
       );
 
-    this.itemBuckets = {
-      nodes: new DepthBucketCollection(this.depthLayers),
-      edges: new DepthBucketCollection(this.depthLayers),
-    };
+    this.nodeBuckets = new DepthBucketCollection(this.depthLayers);
+    this.depthLayers.forEach((layer, i) => this.depthLayerIndex.set(layer, i));
 
     // Initializing stage canvas and WebGL context
     this.initWebGLContext();
@@ -807,14 +822,12 @@ export default class Sigma<
     let nodeProcessCount = 0;
 
     this.depthRanges.nodes = {};
-    this.nodeBaseDepth = {};
     const nodeDataCache = this.internals.nodeDataCache;
     for (const depth of this.depthLayers) {
-      const items = this.itemBuckets.nodes.getSorted(depth, (k) => nodeDataCache[k].zIndex);
+      const items = this.nodeBuckets.getSorted(depth, (k) => nodeDataCache[k].zIndex);
       if (items.length === 0) continue;
       this.depthRanges.nodes[depth] = [{ offset: nodeProcessCount, count: items.length }];
       for (const node of items) {
-        this.nodeBaseDepth[node] = depth;
         this.addNodeToProgram(node, nodeProcessCount++, registerItem(this.pickingState, "node", node));
       }
     }
@@ -838,27 +851,40 @@ export default class Sigma<
    * Processes all edge data: updates the edge data texture and vertex buffer.
    * Picking IDs are assigned by the picking allocator, which reserves edges
    * a contiguous range right after the node range.
-   * Must be called after processNodes() so node texture indices are available.
+   * Edges are ordered by depth layer, then by zIndex, then by slot.
    */
   private processEdges(): void {
     const texture = this.internals.edgeDataTexture!;
     const edgeData = this.internals.edgeData;
+    const slotCount = texture.getHighWaterMark();
+    const layerCount = this.depthLayers.length;
 
     this.edgeProgram.reallocate(texture.getCount());
-
-    let edgeProcessCount = 0;
     resetKind(this.pickingState, "edge");
 
+    // Counting sort of the live slots by depth layer
+    const layerStarts = new Array<number>(layerCount + 1).fill(0);
+    for (let slot = 0; slot < slotCount; slot++) {
+      if (edgeData[slot]) layerStarts[this.edgeDepths[slot] + 1]++;
+    }
+    for (let d = 0; d < layerCount; d++) layerStarts[d + 1] += layerStarts[d];
+    const order = new Uint32Array(layerStarts[layerCount]);
+    const cursors = layerStarts.slice(0, layerCount);
+    for (let slot = 0; slot < slotCount; slot++) {
+      if (edgeData[slot]) order[cursors[this.edgeDepths[slot]]++] = slot;
+    }
+
     this.depthRanges.edges = {};
-    this.edgeBaseDepth = {};
-    for (const depth of this.depthLayers) {
-      const items = this.itemBuckets.edges.getSorted(depth, (k) => edgeData[texture.getIndex(k)]!.zIndex);
-      if (items.length === 0) continue;
-      this.depthRanges.edges[depth] = [{ offset: edgeProcessCount, count: items.length }];
-      for (const edge of items) {
-        this.edgeBaseDepth[edge] = depth;
-        const pickingId = registerItem(this.pickingState, "edge", edge);
-        this.addEdgeToProgram(texture.getIndex(edge), edgeProcessCount++, pickingId);
+    for (let d = 0; d < layerCount; d++) {
+      const start = layerStarts[d];
+      const end = layerStarts[d + 1];
+      if (start === end) continue;
+      sortSlotsByZIndex(order, start, end, edgeData);
+      this.depthRanges.edges[this.depthLayers[d]] = [{ offset: start, count: end - start }];
+      for (let position = start; position < end; position++) {
+        const slot = order[position];
+        const pickingId = registerItem(this.pickingState, "edge", texture.getKeyAt(slot) as string);
+        this.addEdgeToProgram(slot, position, pickingId);
       }
     }
     this.edgeProgram.invalidateBuffers();
@@ -1487,7 +1513,7 @@ export default class Sigma<
 
     // Place the node in its depth bucket; processNodes() re-sorts each bucket
     // by zIndex on the next render.
-    this.itemBuckets.nodes.set(key, data.depth);
+    this.nodeBuckets.set(key, data.depth);
   }
 
   /**
@@ -1511,7 +1537,7 @@ export default class Sigma<
   private removeNode(key: string): void {
     unregisterItem(this.pickingState, "node", key);
     // Remove from bucket
-    this.itemBuckets.nodes.remove(key);
+    this.nodeBuckets.remove(key);
     // Remove from node cache
     delete this.internals.nodeDataCache[key];
     delete this.nodeGraphCoords[key];
@@ -1604,14 +1630,14 @@ export default class Sigma<
     // Auto-compute spread variable for parallel edges
     this.applyEdgeSpread(key, data, edgeState);
 
+    // Throws on an unknown depth, so it runs before any write.
+    const depthIndex = this.getDepthLayerIndex(data.depth);
     this.internals.edgeData[slot] = data;
     this.edgeIsParallel[slot] = edgeState.parallelCount > 1;
+    // processEdges() orders edges by depth and zIndex on the next render.
+    this.edgeDepths[slot] = depthIndex;
 
     setMembership(this.internals.edgesWithForcedLabels, key, hasForcedLabel(data));
-
-    // Place the edge in its depth bucket; processEdges() re-sorts each bucket
-    // by zIndex on the next render.
-    this.itemBuckets.edges.set(key, data.depth);
   }
 
   /**
@@ -1624,6 +1650,12 @@ export default class Sigma<
     const slot = edgeDataTexture.allocate(key);
     edgeDataTexture.setExtremities(slot, nodeDataTexture.getIndex(source), nodeDataTexture.getIndex(target));
     return slot;
+  }
+
+  private getDepthLayerIndex(depth: string): number {
+    const index = this.depthLayerIndex.get(depth);
+    if (index === undefined) throw new Error(`Sigma: "${depth}" is not a declared depth layer`);
+    return index;
   }
 
   /**
@@ -1641,8 +1673,6 @@ export default class Sigma<
    * @param key The edge's graphology ID
    */
   private removeEdge(key: string): void {
-    // Remove from bucket
-    this.itemBuckets.edges.remove(key);
     const slot = this.internals.edgeDataTexture!.getIndex(key);
     if (slot >= 0) {
       this.internals.edgeData[slot] = undefined;
@@ -1673,9 +1703,8 @@ export default class Sigma<
     this.internals.nodesWithBackdrop.clear();
     this.prevNodeVisibilities = {};
     // Clear bucket data
-    this.itemBuckets.nodes.clearAll();
+    this.nodeBuckets.clearAll();
     this.depthRanges.nodes = {};
-    this.nodeBaseDepth = {};
   }
 
   /**
@@ -1685,13 +1714,11 @@ export default class Sigma<
   private clearEdgeIndices(): void {
     this.internals.edgeData = [];
     this.edgeIsParallel = [];
+    this.edgeDepths = [];
     this.edgePositions = [];
     this.internals.edgeDataTexture?.clear();
     this.internals.edgesWithForcedLabels.clear();
-    // Clear bucket data
-    this.itemBuckets.edges.clearAll();
     this.depthRanges.edges = {};
-    this.edgeBaseDepth = {};
     this.edgeGroups.clear();
   }
 
@@ -2873,7 +2900,7 @@ export default class Sigma<
     // Update the depth bucket. A depth change is reflected immediately via
     // depth ranges; a zIndex change is a reordering, escalated by the boolean
     // returned below.
-    this.itemBuckets.nodes.set(node, data.depth);
+    this.nodeBuckets.set(node, data.depth);
     if (data.depth !== oldDepth) this.updateNodeDepthRanges(node, oldDepth, data.depth);
 
     // GPU program update
@@ -2944,10 +2971,9 @@ export default class Sigma<
 
     setMembership(this.internals.edgesWithForcedLabels, edge, hasForcedLabel(data));
 
-    // Update the depth bucket. A depth change is reflected immediately via
-    // depth ranges; a zIndex change is a reordering, escalated by the boolean
-    // returned below.
-    this.itemBuckets.edges.set(edge, data.depth);
+    // A depth change is reflected immediately via depth ranges; a zIndex
+    // change is a reordering, escalated by the boolean returned below.
+    this.edgeDepths[slot] = this.getDepthLayerIndex(data.depth);
     this.edgeIsParallel[slot] = edgeState.parallelCount > 1;
     if (data.depth !== oldDepth) this.updateEdgeDepthRanges(slot, oldDepth, data.depth);
 

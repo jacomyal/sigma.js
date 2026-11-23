@@ -53,6 +53,8 @@ export class DataTexture {
 
   // Item key -> texture index mapping
   protected indexMap: Map<string | number, number> = new Map();
+  // Texture index -> item key, undefined for free indices
+  protected keys: (string | number | undefined)[] = [];
   // Free list for recycling indices when items are removed
   protected freeIndices: number[] = [];
   // Next index to allocate if free list is empty
@@ -170,6 +172,7 @@ export class DataTexture {
     }
 
     this.indexMap.set(key, index);
+    this.keys[index] = key;
     return index;
   }
 
@@ -181,6 +184,7 @@ export class DataTexture {
     if (index === undefined) return;
 
     this.indexMap.delete(key);
+    this.keys[index] = undefined;
     this.freeIndices.push(index);
 
     // Zero out the data to avoid stale reads
@@ -190,6 +194,13 @@ export class DataTexture {
     }
 
     this.markDirty(index);
+  }
+
+  /**
+   * Gets the key of the item at a texture index, or undefined if the index is free.
+   */
+  getKeyAt(index: number): string | number | undefined {
+    return this.keys[index];
   }
 
   /**
@@ -338,6 +349,7 @@ export class DataTexture {
    */
   clear(): void {
     this.indexMap.clear();
+    this.keys = [];
     this.freeIndices = [];
     this.nextIndex = 0;
     this.data.fill(0);
@@ -363,6 +375,7 @@ export class DataTexture {
       this.texture = null;
     }
     this.indexMap.clear();
+    this.keys = [];
     this.freeIndices = [];
   }
 }
