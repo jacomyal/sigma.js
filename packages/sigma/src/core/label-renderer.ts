@@ -657,7 +657,7 @@ export class LabelRenderer<
    * used by both the label and background passes.
    */
   private filterEdgeLabelsForDepth(depth?: string): string[] {
-    const { graph, nodeDataCache, edgeDataCache } = this.internals;
+    const { graph, nodeDataCache, edgeData: edgeDataBySlot, edgeDataTexture } = this.internals;
     const result: string[] = [];
     const seen = new Set<string>();
     for (let i = 0, l = this.edgeLabelCandidates.length; i < l; i++) {
@@ -668,7 +668,7 @@ export class LabelRenderer<
       const extremities = graph.extremities(edge);
       const sourceData = nodeDataCache[extremities[0]];
       const targetData = nodeDataCache[extremities[1]];
-      const edgeData = edgeDataCache[edge];
+      const edgeData = edgeDataBySlot[edgeDataTexture?.getIndex(edge) ?? -1];
       if (!edgeData || !sourceData || !targetData) continue;
 
       if (
@@ -689,8 +689,15 @@ export class LabelRenderer<
 
   /** Render edge labels for the given depth layer using WebGL (SDF-based). */
   renderEdgeLabels(params: RenderParams, depth?: string): void {
-    const { graph, nodeDataCache, edgeDataCache, primitives, edgeLabelProgram, nodeDataTexture, edgeDataTexture } =
-      this.internals;
+    const {
+      graph,
+      nodeDataCache,
+      edgeData: edgeDataBySlot,
+      primitives,
+      edgeLabelProgram,
+      nodeDataTexture,
+      edgeDataTexture,
+    } = this.internals;
     if (!edgeLabelProgram) return;
 
     const edgesToRender = this.filterEdgeLabelsForDepth(depth);
@@ -702,7 +709,8 @@ export class LabelRenderer<
 
     if (this.labelsDirty) {
       let totalCharacters = 0;
-      for (const edge of edgesToRender) totalCharacters += edgeDataCache[edge].label!.length;
+      for (const edge of edgesToRender)
+        totalCharacters += edgeDataBySlot[edgeDataTexture!.getIndex(edge)]!.label!.length;
 
       edgeLabelProgram.reallocate(totalCharacters);
 
@@ -716,11 +724,11 @@ export class LabelRenderer<
         const targetKey = extremities[1];
         const sourceData = nodeDataCache[sourceKey];
         const targetData = nodeDataCache[targetKey];
-        const edgeData = edgeDataCache[edge];
+        const edgeIndex = edgeDataTexture!.getIndex(edge);
+        const edgeData = edgeDataBySlot[edgeIndex]!;
 
         const sourceNodeIndex = nodeDataTexture!.getIndex(sourceKey);
         const targetNodeIndex = nodeDataTexture!.getIndex(targetKey);
-        const edgeIndex = edgeDataTexture!.getIndex(edge);
 
         const labelData: EdgeLabelDisplayData = {
           text: edgeData.label!,
@@ -775,7 +783,13 @@ export class LabelRenderer<
    * via `pickingFrameBuffer: null`.
    */
   renderEdgeLabelBackgrounds(params: RenderParams, depth?: string): void {
-    const { edgeLabelBackgroundProgram, edgeLabelProgram, edgeDataCache, primitives, edgeDataTexture } = this.internals;
+    const {
+      edgeLabelBackgroundProgram,
+      edgeLabelProgram,
+      edgeData: edgeDataBySlot,
+      primitives,
+      edgeDataTexture,
+    } = this.internals;
     if (!edgeDataTexture || !edgeLabelProgram || !edgeLabelBackgroundProgram) return;
 
     const eventsEnabled = KIND_REGISTRY.edgeLabel.writesPickingThisFrame(this.internals);
@@ -786,7 +800,7 @@ export class LabelRenderer<
     const toRender: string[] = [];
     for (const edge of candidates) {
       // When events are disabled, skip edges with no visual background — nothing to render.
-      if (!eventsEnabled && !edgeDataCache[edge].labelBackgroundColor) continue;
+      if (!eventsEnabled && !edgeDataBySlot[edgeDataTexture.getIndex(edge)]!.labelBackgroundColor) continue;
       toRender.push(edge);
     }
 
@@ -796,7 +810,8 @@ export class LabelRenderer<
 
     for (let i = 0; i < toRender.length; i++) {
       const edge = toRender[i];
-      const edgeData = edgeDataCache[edge];
+      const edgeIndex = edgeDataTexture.getIndex(edge);
+      const edgeData = edgeDataBySlot[edgeIndex]!;
       const text = edgeData.label!;
       // Measure in atlas units (the unit consumed by the shader).
       const totalTextWidth = edgeLabelProgram.measureLabelAtlasWidth(text);
@@ -812,7 +827,7 @@ export class LabelRenderer<
         : floatColor("transparent");
 
       const data: EdgeLabelBackgroundData = {
-        edgeIndex: edgeDataTexture.getIndex(edge),
+        edgeIndex,
         baseFontSize: DEFAULT_EDGE_LABEL_SIZE,
         totalTextWidth,
         positionMode,

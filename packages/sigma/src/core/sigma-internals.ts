@@ -49,7 +49,8 @@ export type SigmaInternals<
 > = {
   // Data caches (sigma reassigns these on graph events)
   nodeDataCache: Record<string, NodeDisplayData>;
-  edgeDataCache: Record<string, EdgeDisplayData>;
+  // Edge display data by edge slot (edgeDataTexture row)
+  edgeData: (EdgeDisplayData | undefined)[];
   nodesWithForcedLabels: Set<string>;
   nodesWithBackdrop: Set<string>;
   edgesWithForcedLabels: Set<string>;

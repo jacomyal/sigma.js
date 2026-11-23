@@ -68,7 +68,7 @@ export const KIND_REGISTRY: Record<KindName, KindEntry> = {
     isEnabled: (internals) => !!internals.settings.enableEdgeEvents,
     writesPickingThisFrame: (internals) => !!internals.settings.enableEdgeEvents,
     setHover: (internals, k, on) => internals.setEdgeState(k, { isHovered: on } as Partial<BaseEdgeState>),
-    getCursor: (internals, k) => internals.edgeDataCache[k]?.cursor,
+    getCursor: (internals, k) => internals.edgeData[internals.edgeDataTexture?.getIndex(k) ?? -1]?.cursor,
   },
   nodeLabel: {
     parent: "node",
@@ -92,7 +92,7 @@ export const KIND_REGISTRY: Record<KindName, KindEntry> = {
     isEnabled: (internals) => hasAnySeparate(internals.settings.edgeLabelEvents),
     writesPickingThisFrame: (internals) => hasAnyEnabled(internals.settings.edgeLabelEvents),
     setHover: (internals, k, on) => internals.setEdgeState(k, { isLabelHovered: on } as Partial<BaseEdgeState>),
-    getCursor: (internals, k) => internals.edgeDataCache[k]?.labelCursor,
+    getCursor: (internals, k) => internals.edgeData[internals.edgeDataTexture?.getIndex(k) ?? -1]?.labelCursor,
     resolveForVerb: (hit, verb, internals) => {
       const mode = resolveLabelMode(internals.settings.edgeLabelEvents, verb);
       if (mode === false) return null;

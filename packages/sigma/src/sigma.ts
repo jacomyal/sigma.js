@@ -185,8 +185,6 @@ export default class Sigma<
 
   // Indices to keep track of the index of the item inside programs
   private nodeProgramIndex: Record<string, number> = {};
-  private edgeProgramIndex: Record<string, number> = {};
-  private edgeTextureIndexCache: Record<string, number> = {};
   private nodeGraphCoords: Record<string, Coordinates> = {};
   private nodeExtent: { x: Extent; y: Extent } = { x: [0, 1], y: [0, 1] };
 
@@ -267,6 +265,11 @@ export default class Sigma<
   private nodeBaseDepth: Record<string, string> = {};
   private edgeBaseDepth: Record<string, string> = {};
 
+  // Per-edge data, indexed by the edge's slot (its edgeDataTexture row), so
+  // that processing edges needs no lookup by key.
+  private edgeIsParallel: boolean[] = [];
+  // Position in the edge program, -1 until processed
+  private edgePositions: number[] = [];
   // Node display data by nodeDataTexture row, for the edge pipeline
   private nodeDataByRow: (NodeDisplayData | undefined)[] = [];
 
@@ -442,7 +445,7 @@ export default class Sigma<
     // satellites hold a reference to this object and see updates via direct assignment.
     this.internals = {
       nodeDataCache: {},
-      edgeDataCache: {},
+      edgeData: [],
       nodesWithForcedLabels: new Set<string>(),
       nodesWithBackdrop: new Set<string>(),
       edgesWithForcedLabels: new Set<string>(),
@@ -812,8 +815,7 @@ export default class Sigma<
       this.depthRanges.nodes[depth] = [{ offset: nodeProcessCount, count: items.length }];
       for (const node of items) {
         this.nodeBaseDepth[node] = depth;
-        registerItem(this.pickingState, "node", node);
-        this.addNodeToProgram(node, nodeProcessCount++);
+        this.addNodeToProgram(node, nodeProcessCount++, registerItem(this.pickingState, "node", node));
       }
     }
     this.nodeProgram.invalidateBuffers();
@@ -839,25 +841,24 @@ export default class Sigma<
    * Must be called after processNodes() so node texture indices are available.
    */
   private processEdges(): void {
-    const graph = this.internals.graph;
-    const edges = graph.edges();
+    const texture = this.internals.edgeDataTexture!;
+    const edgeData = this.internals.edgeData;
 
-    this.edgeProgram.reallocate(edges.length);
+    this.edgeProgram.reallocate(texture.getCount());
 
     let edgeProcessCount = 0;
     resetKind(this.pickingState, "edge");
 
     this.depthRanges.edges = {};
     this.edgeBaseDepth = {};
-    const edgeDataCache = this.internals.edgeDataCache;
     for (const depth of this.depthLayers) {
-      const items = this.itemBuckets.edges.getSorted(depth, (k) => edgeDataCache[k].zIndex);
+      const items = this.itemBuckets.edges.getSorted(depth, (k) => edgeData[texture.getIndex(k)]!.zIndex);
       if (items.length === 0) continue;
       this.depthRanges.edges[depth] = [{ offset: edgeProcessCount, count: items.length }];
       for (const edge of items) {
         this.edgeBaseDepth[edge] = depth;
-        registerItem(this.pickingState, "edge", edge);
-        this.addEdgeToProgram(edge, edgeProcessCount++);
+        const pickingId = registerItem(this.pickingState, "edge", edge);
+        this.addEdgeToProgram(texture.getIndex(edge), edgeProcessCount++, pickingId);
       }
     }
     this.edgeProgram.invalidateBuffers();
@@ -878,9 +879,9 @@ export default class Sigma<
    * Update depth ranges when an edge moves between depth layers without
    * reprocessing the program array.
    */
-  private updateEdgeDepthRanges(key: string, oldDepth: string, newDepth: string): void {
-    const position = this.edgeProgramIndex[key];
-    if (position === undefined) return;
+  private updateEdgeDepthRanges(slot: number, oldDepth: string, newDepth: string): void {
+    const position = this.edgePositions[slot] ?? -1;
+    if (position < 0) return;
     removePositionFromDepthRanges(this.depthRanges.edges, oldDepth, position);
     addPositionToDepthRanges(this.depthRanges.edges, newDepth, position);
   }
@@ -1573,9 +1574,13 @@ export default class Sigma<
    * @private
    * @param key The edge's graphology ID
    * @param attrs The edge's attributes, when the caller already has them
+   * @param slot The edge's slot, when the caller already allocated it
    */
-  private addEdge(key: string, attrs: E = this.internals.graph.getEdgeAttributes(key)): void {
-    this.allocateEdge(key, this.internals.graph.source(key), this.internals.graph.target(key));
+  private addEdge(
+    key: string,
+    attrs: E = this.internals.graph.getEdgeAttributes(key),
+    slot: number = this.allocateEdge(key, this.internals.graph.source(key), this.internals.graph.target(key)),
+  ): void {
     const edgeState = this.stateManager.peekEdgeState(key);
 
     // Evaluate styles directly into a fresh display data object
@@ -1599,7 +1604,8 @@ export default class Sigma<
     // Auto-compute spread variable for parallel edges
     this.applyEdgeSpread(key, data, edgeState);
 
-    this.internals.edgeDataCache[key] = data;
+    this.internals.edgeData[slot] = data;
+    this.edgeIsParallel[slot] = edgeState.parallelCount > 1;
 
     setMembership(this.internals.edgesWithForcedLabels, key, hasForcedLabel(data));
 
@@ -1637,12 +1643,11 @@ export default class Sigma<
   private removeEdge(key: string): void {
     // Remove from bucket
     this.itemBuckets.edges.remove(key);
-    // Remove from edge cache
-    delete this.internals.edgeDataCache[key];
-    // Remove from programId index
-    delete this.edgeProgramIndex[key];
-    delete this.edgeTextureIndexCache[key];
-    // Free edge from edge data texture
+    const slot = this.internals.edgeDataTexture!.getIndex(key);
+    if (slot >= 0) {
+      this.internals.edgeData[slot] = undefined;
+      this.edgePositions[slot] = -1;
+    }
     this.internals.edgeDataTexture!.free(key);
     unregisterItem(this.pickingState, "edge", key);
     // Remove from state
@@ -1678,9 +1683,9 @@ export default class Sigma<
    * @private
    */
   private clearEdgeIndices(): void {
-    this.internals.edgeDataCache = {};
-    this.edgeProgramIndex = {};
-    this.edgeTextureIndexCache = {};
+    this.internals.edgeData = [];
+    this.edgeIsParallel = [];
+    this.edgePositions = [];
     this.internals.edgeDataTexture?.clear();
     this.internals.edgesWithForcedLabels.clear();
     // Clear bucket data
@@ -1733,13 +1738,17 @@ export default class Sigma<
   }
 
   /**
-   * Add the node data to its program. The picking ID is looked up from the
-   * picking state (callers shouldn't pass it).
+   * Add the node data to its program.
    * @private
    * @param node The node's graphology ID
    * @param position The index where to place the node in the program
+   * @param pickingId The node's picking ID, when its position is new
    */
-  private addNodeToProgram(node: string, position: number): void {
+  private addNodeToProgram(
+    node: string,
+    position: number,
+    pickingId: number = pickingIdOf(this.pickingState, "node", node),
+  ): void {
     const data = this.internals.nodeDataCache[node];
     this.internals.nodeDataTexture!.updateNode(
       node,
@@ -1751,44 +1760,41 @@ export default class Sigma<
       data.color,
     );
     const textureIndex = this.internals.nodeDataTexture!.getIndex(node);
-    this.nodeProgram.process(pickingIdOf(this.pickingState, "node", node), position, data, textureIndex);
+    this.nodeProgram.process(pickingId, position, data, textureIndex);
     this.nodeProgramIndex[node] = position;
   }
 
   /**
-   * Add the edge data to its program. The picking ID is looked up from the
-   * picking state (callers shouldn't pass it).
+   * Add the edge data to its program.
    * @private
-   * @param edge The edge's graphology ID
+   * @param slot The edge's slot (its edgeDataTexture row)
    * @param position The index where to place the edge in the program
+   * @param pickingId The edge's picking ID
    */
-  private addEdgeToProgram(edge: string, position: number): void {
-    const data = this.internals.edgeDataCache[edge];
+  private addEdgeToProgram(slot: number, position: number, pickingId: number): void {
+    const data = this.internals.edgeData[slot]!;
     const edgeDataTexture = this.internals.edgeDataTexture!;
-    const edgeTextureIndex = edgeDataTexture.getIndex(edge);
-    this.edgeTextureIndexCache[edge] = edgeTextureIndex;
-    const sourceRow = edgeDataTexture.getSourceIndex(edgeTextureIndex);
-    const targetRow = edgeDataTexture.getTargetIndex(edgeTextureIndex);
+    const sourceRow = edgeDataTexture.getSourceIndex(slot);
+    const targetRow = edgeDataTexture.getTargetIndex(slot);
 
     const isSelfLoop = sourceRow === targetRow;
-    const isParallel = !isSelfLoop && this.stateManager.peekEdgeState(edge).parallelCount > 1;
     const { pathId, headId, tailId, headLengthRatio, tailLengthRatio } = this.edgeProgram.resolveEdgeIds(
       data,
       isSelfLoop,
-      isParallel,
+      !isSelfLoop && this.edgeIsParallel[slot],
     );
 
-    edgeDataTexture.updateEdge(edgeTextureIndex, data.size, headLengthRatio, tailLengthRatio, pathId, headId, tailId);
+    edgeDataTexture.updateEdge(slot, data.size, headLengthRatio, tailLengthRatio, pathId, headId, tailId);
 
     this.edgeProgram.process(
-      pickingIdOf(this.pickingState, "edge", edge),
+      pickingId,
       position,
       this.nodeDataByRow[sourceRow]!,
       this.nodeDataByRow[targetRow]!,
       data,
-      edgeTextureIndex,
+      slot,
     );
-    this.edgeProgramIndex[edge] = position;
+    this.edgePositions[slot] = position;
   }
 
   /**---------------------------------------------------------------------------
@@ -2332,7 +2338,7 @@ export default class Sigma<
    * @return {EdgeDisplayData | undefined} A copy of the desired edge's attribute or undefined if not found
    */
   getEdgeDisplayData(key: string): EdgeDisplayData | undefined {
-    const edge = this.internals.edgeDataCache[key];
+    const edge = this.internals.edgeData[this.internals.edgeDataTexture?.getIndex("" + key) ?? -1];
     return edge ? Object.assign({}, edge) : undefined;
   }
 
@@ -2886,20 +2892,24 @@ export default class Sigma<
    * unchanged bookkeeping, and avoids full addEdgeToProgram overhead.
    */
   private refreshEdgeState(edge: string): boolean {
-    const data = this.internals.edgeDataCache[edge];
+    const texture = this.internals.edgeDataTexture!;
+    const slot = texture.getIndex(edge);
+    const data = this.internals.edgeData[slot];
 
     // If edge not yet cached or a reducer exists, fall back to full path
     if (!data || this.edgeReducer) {
       const oldDepth = data?.depth;
       const oldZIndex = data?.zIndex;
       this.updateEdge(edge);
-      const newData = this.internals.edgeDataCache[edge];
+      // An uncached edge gets its slot from updateEdge.
+      const newSlot = texture.getIndex(edge);
+      const newData = this.internals.edgeData[newSlot]!;
       if (oldDepth && newData.depth !== oldDepth) {
-        this.updateEdgeDepthRanges(edge, oldDepth, newData.depth);
+        this.updateEdgeDepthRanges(newSlot, oldDepth, newData.depth);
       }
-      const programIndex = this.edgeProgramIndex[edge];
-      if (programIndex !== undefined) {
-        this.addEdgeToProgram(edge, programIndex);
+      const position = this.edgePositions[newSlot] ?? -1;
+      if (position >= 0) {
+        this.addEdgeToProgram(newSlot, position, pickingIdOf(this.pickingState, "edge", edge));
         this.edgeProgram.invalidateBuffers();
       }
       return oldZIndex !== undefined && newData.zIndex !== oldZIndex;
@@ -2938,11 +2948,12 @@ export default class Sigma<
     // depth ranges; a zIndex change is a reordering, escalated by the boolean
     // returned below.
     this.itemBuckets.edges.set(edge, data.depth);
-    if (data.depth !== oldDepth) this.updateEdgeDepthRanges(edge, oldDepth, data.depth);
+    this.edgeIsParallel[slot] = edgeState.parallelCount > 1;
+    if (data.depth !== oldDepth) this.updateEdgeDepthRanges(slot, oldDepth, data.depth);
 
     // GPU update
-    const programIndex = this.edgeProgramIndex[edge];
-    if (programIndex !== undefined) {
+    const position = this.edgePositions[slot] ?? -1;
+    if (position >= 0) {
       const structuralDataChanged =
         data.size !== oldSize ||
         data.path !== oldPath ||
@@ -2951,23 +2962,19 @@ export default class Sigma<
         data.head !== oldHead ||
         data.tail !== oldTail;
 
+      const pickingId = pickingIdOf(this.pickingState, "edge", edge);
       if (structuralDataChanged) {
-        this.addEdgeToProgram(edge, programIndex);
+        this.addEdgeToProgram(slot, position, pickingId);
         this.edgeProgram.invalidateBuffers();
       } else {
         // Fast path: skip edge data texture, only update vertex buffer + attribute texture
-        const texture = this.internals.edgeDataTexture!;
-        const edgeTextureIndex = this.edgeTextureIndexCache[edge];
-        const sourceData = this.nodeDataByRow[texture.getSourceIndex(edgeTextureIndex)]!;
-        const targetData = this.nodeDataByRow[texture.getTargetIndex(edgeTextureIndex)]!;
-
         this.edgeProgram.process(
-          pickingIdOf(this.pickingState, "edge", edge),
-          programIndex,
-          sourceData,
-          targetData,
+          pickingId,
+          position,
+          this.nodeDataByRow[texture.getSourceIndex(slot)]!,
+          this.nodeDataByRow[texture.getTargetIndex(slot)]!,
           data,
-          edgeTextureIndex,
+          slot,
         );
         this.edgeProgram.invalidateBuffers();
       }
@@ -3040,9 +3047,10 @@ export default class Sigma<
         // Add edge to the program
         // otherwise it will be done in the process function
         if (skipIndexation) {
-          const programIndex = this.edgeProgramIndex[edge];
-          if (programIndex === undefined) throw new Error(`Sigma: edge "${edge}" can't be repaint`);
-          this.addEdgeToProgram(edge, programIndex);
+          const slot = this.internals.edgeDataTexture!.getIndex(edge);
+          const position = this.edgePositions[slot] ?? -1;
+          if (position < 0) throw new Error(`Sigma: edge "${edge}" can't be repaint`);
+          this.addEdgeToProgram(slot, position, pickingIdOf(this.pickingState, "edge", edge));
         }
       }
       if (skipIndexation && edges.length > 0) {
@@ -3356,7 +3364,7 @@ export default class Sigma<
     this.clearState();
 
     this.internals.nodeDataCache = {};
-    this.internals.edgeDataCache = {};
+    this.internals.edgeData = [];
 
     // Clearing frames
     if (this.renderFrame) {
