@@ -74,5 +74,6 @@ export function shallowEqual<T extends object>(a: T, b: T): boolean {
  */
 export function setMembership<T>(set: Set<T>, key: T, present: boolean): void {
   if (present) set.add(key);
-  else set.delete(key);
+  // Skips the key lookup when there is nothing to delete.
+  else if (set.size > 0) set.delete(key);
 }
