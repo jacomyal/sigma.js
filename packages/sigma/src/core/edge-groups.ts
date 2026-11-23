@@ -85,27 +85,39 @@ export class EdgeGroupIndex {
   }
 
   /**
-   * Regroups all edges. Only groups of several edges are reported: single
-   * edges keep their default state, and register/unregister keep it current.
+   * Regroups all edges, from one endpoint-pair code per edge: edges share
+   * their endpoints exactly when their codes are equal. Codes are numbers, so
+   * finding groups needs no lookup by key.
+   *
+   * @param pairCodes - The pair code of each edge, by edge index
+   * @param edgeAt - The key of the edge at an index
    */
-  rebuild(): void {
+  rebuild(pairCodes: Float64Array, edgeAt: (index: number) => string): void {
     this.groups.clear();
 
-    this.graph.forEachEdge((edge, _attributes, source, target) => {
-      const group = this.getGroup(source, target);
-      if (group) group.push(edge);
-      else this.setGroup(source, target, [edge]);
-    });
+    const sorted = pairCodes.slice().sort();
+    const sharedCodes = new Set<number>();
+    for (let i = 1, l = sorted.length; i < l; i++) {
+      if (sorted[i] === sorted[i - 1]) sharedCodes.add(sorted[i]);
+    }
+    if (sharedCodes.size === 0) return;
 
-    for (const [lo, byHi] of this.groups) {
-      for (const [hi, group] of byHi) {
-        if (group.length < 2) {
-          this.setGroup(lo, hi, null);
-          continue;
-        }
-        this.sortGroup(group, lo);
-        this.onGroupChanged(group, group.length);
-      }
+    // Groups keep edge index order, which addAllEdges makes the graph's edge order.
+    const groupsByCode = new Map<number, string[]>();
+    for (let i = 0, l = pairCodes.length; i < l; i++) {
+      const code = pairCodes[i];
+      if (!sharedCodes.has(code)) continue;
+      let group = groupsByCode.get(code);
+      if (!group) groupsByCode.set(code, (group = []));
+      group.push(edgeAt(i));
+    }
+
+    for (const group of groupsByCode.values()) {
+      const source = this.graph.source(group[0]);
+      const target = this.graph.target(group[0]);
+      this.sortGroup(group, source < target ? source : target);
+      this.setGroup(source, target, group);
+      this.onGroupChanged(group, group.length);
     }
   }
 

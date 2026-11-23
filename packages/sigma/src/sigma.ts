@@ -1641,6 +1641,34 @@ export default class Sigma<
   }
 
   /**
+   * Adds every graph edge, once all nodes are added and the edge indices are
+   * cleared. Looks up each edge's extremities only once, and groups parallel
+   * edges before evaluating styles, which read the edges' parallel state.
+   */
+  private addAllEdges(): void {
+    const graph = this.internals.graph;
+    const edgeDataTexture = this.internals.edgeDataTexture!;
+    const rowCount = this.internals.nodeDataTexture!.getHighWaterMark();
+
+    const pairCodes = new Float64Array(graph.size);
+    graph.forEachEdge((edge, _attrs, source, target) => {
+      const slot = this.allocateEdge(edge, source, target);
+      const sourceRow = edgeDataTexture.getSourceIndex(slot);
+      const targetRow = edgeDataTexture.getTargetIndex(slot);
+      // Same code for the same two nodes, in either direction, since rows are < rowCount.
+      pairCodes[slot] = sourceRow < targetRow ? sourceRow * rowCount + targetRow : targetRow * rowCount + sourceRow;
+    });
+
+    // Groups only report parallel edges, so stored states may hold stale counts.
+    this.stateManager.resetParallelStates();
+    this.edgeGroups.rebuild(pairCodes, (slot) => edgeDataTexture.getKeyAt(slot) as string);
+
+    // The cleared texture gave out slots in graph edge order.
+    let slot = 0;
+    graph.forEachEdge((edge, attrs) => this.addEdge(edge, attrs, slot++));
+  }
+
+  /**
    * Allocates the edge's slot (or returns its current one) and stores the
    * node rows of its extremities.
    */
@@ -3032,10 +3060,7 @@ export default class Sigma<
       this.clearEdgeIndices();
       this.clearNodeIndices();
       this.internals.graph.forEachNode((node, attrs) => this.addNode(node, attrs));
-      // Groups only report parallel edges, so stored states may hold stale counts.
-      this.stateManager.resetParallelStates();
-      this.edgeGroups.rebuild();
-      this.internals.graph.forEachEdge((edge, attrs) => this.addEdge(edge, attrs));
+      this.addAllEdges();
       this.pendingProcess = "full";
     } else {
       const nodes = opts.partialGraph?.nodes || [];

@@ -5,6 +5,18 @@ import { EdgeGroupIndex } from "./edge-groups";
 
 type Counts = Record<string, { index: number; count: number }>;
 
+// Rebuilds the index the way sigma does: one endpoint-pair code per edge.
+function rebuild(index: EdgeGroupIndex, graph: Graph): void {
+  const nodeIndex = new Map(graph.nodes().map((node, i) => [node, i]));
+  const edges = graph.edges();
+  const codes = Float64Array.from(edges, (edge) => {
+    const s = nodeIndex.get(graph.source(edge))!;
+    const t = nodeIndex.get(graph.target(edge))!;
+    return s < t ? s * graph.order + t : t * graph.order + s;
+  });
+  index.rebuild(codes, (i) => edges[i]);
+}
+
 function createIndex(graph: Graph): { index: EdgeGroupIndex; counts: Counts } {
   const counts: Counts = {};
   const index = new EdgeGroupIndex(graph, (edges, count) => {
@@ -15,7 +27,7 @@ function createIndex(graph: Graph): { index: EdgeGroupIndex; counts: Counts } {
 
 function buildIndex(graph: Graph): Counts {
   const { index, counts } = createIndex(graph);
-  index.rebuild();
+  rebuild(index, graph);
   return counts;
 }
 
@@ -76,7 +88,7 @@ describe("EdgeGroupIndex #register", () => {
     const graph = new Graph({ multi: true, type: "directed" });
     graph.mergeEdgeWithKey("ab", "a", "b");
     const { index, counts } = createIndex(graph);
-    index.rebuild();
+    rebuild(index, graph);
     expect(counts).toEqual({});
 
     graph.mergeEdgeWithKey("ba", "b", "a");
@@ -93,7 +105,7 @@ describe("EdgeGroupIndex #unregister", () => {
     graph.mergeEdgeWithKey("ab", "a", "b");
     graph.mergeEdgeWithKey("ba", "b", "a");
     const { index, counts } = createIndex(graph);
-    index.rebuild();
+    rebuild(index, graph);
 
     graph.dropEdge("ab");
     expect(index.getSiblings("ab", "a", "b")).toEqual(["ba"]);
