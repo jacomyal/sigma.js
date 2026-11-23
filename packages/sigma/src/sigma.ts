@@ -1058,7 +1058,9 @@ export default class Sigma<
     this.internals.attachmentManager?.clear();
     const previousAllocation = snapshotPickingAllocation(this.pickingState);
     const visibilityChanged = this.processNodes();
-    if (this.pendingProcess === "full" || visibilityChanged) this.processEdges();
+    // Edge IDs start right after node IDs, so a new node count shifts them.
+    const nodeCountChanged = this.pickingState.keys.node.length !== previousAllocation.keys.node.length;
+    if (this.pendingProcess === "full" || visibilityChanged || nodeCountChanged) this.processEdges();
     // Allocate label IDs after node/edge IDs. On a nodes-only refresh the
     // cached edge IDs in the picking state are preserved.
     allocateLabelIds(this.pickingState, this.internals);
