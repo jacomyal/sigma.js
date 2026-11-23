@@ -23,7 +23,6 @@ import {
   type StageInlineFunctionConditional,
   type StageStyleValue,
   StatePredicate,
-  ValueFunction,
   isAttributeBinding,
   isInlineDataConditional,
   isInlineFunctionConditional,
@@ -46,6 +45,44 @@ function isCategoricalBinding<T>(binding: AttributeBinding<T>): binding is Categ
   return "dict" in binding;
 }
 
+/*
+ * Style declarations are compiled once into closures, so that evaluating them
+ * for each item does not re-inspect the declaration's shape.
+ */
+type Resolver = (
+  attributes: Attributes,
+  state: object,
+  graphState: object,
+  graph: AbstractGraph,
+  defaultValue: unknown,
+) => unknown;
+type Predicate<T> = (value: T) => boolean;
+
+function compileStatePredicate(predicate: unknown): Predicate<object> {
+  // String predicate: single flag name
+  if (typeof predicate === "string") return (state) => (state as Record<string, unknown>)[predicate] === true;
+  // Array predicate: all flags must be true (AND logic)
+  if (Array.isArray(predicate))
+    return (state) => predicate.every((flag) => (state as Record<string, unknown>)[flag] === true);
+  // Object predicate: all specified values must match (AND logic)
+  if (typeof predicate === "object" && predicate !== null) {
+    const entries = Object.entries(predicate);
+    return (state) => entries.every(([key, value]) => (state as Record<string, unknown>)[key] === value);
+  }
+  return () => false;
+}
+
+// Uses truthiness (not === true) since data attributes are arbitrary types, not strict booleans.
+function compileDataPredicate(predicate: unknown): Predicate<Attributes> {
+  if (typeof predicate === "string") return (attributes) => !!attributes[predicate];
+  if (Array.isArray(predicate)) return (attributes) => predicate.every((key) => !!attributes[key]);
+  if (typeof predicate === "object" && predicate !== null) {
+    const entries = Object.entries(predicate);
+    return (attributes) => entries.every(([key, value]) => attributes[key] === value);
+  }
+  return () => false;
+}
+
 /**
  * Evaluates a state predicate (shorthand form) against the current state.
  * For function predicates, use `when` in style rules or `InlineFunctionConditional` for inline values.
@@ -58,115 +95,7 @@ export function evaluateStatePredicate<S extends object = BaseNodeState>(
   predicate: StatePredicate<S>,
   state: S,
 ): boolean {
-  // String predicate: single flag name
-  if (typeof predicate === "string") {
-    return state[predicate as keyof S] === true;
-  }
-
-  // Array predicate: all flags must be true (AND logic)
-  if (Array.isArray(predicate)) {
-    return predicate.every((flag) => state[flag as keyof S] === true);
-  }
-
-  // Object predicate: all specified values must match (AND logic)
-  if (typeof predicate === "object" && predicate !== null) {
-    return Object.entries(predicate).every(([key, value]) => state[key as keyof S] === value);
-  }
-
-  return false;
-}
-
-/**
- * Resolves a direct attribute binding to its value.
- */
-function resolveDirectBinding<T>(binding: DirectAttributeBinding<T>, attributes: Attributes): T | undefined {
-  const value = attributes[binding.attribute];
-  if (value === undefined) {
-    return binding.defaultValue;
-  }
-  return value as T;
-}
-
-/**
- * Resolves a numerical attribute binding with range mapping.
- */
-function resolveNumericalBinding(
-  binding: NumericalAttributeBinding,
-  attributes: Attributes,
-  _graph: AbstractGraph,
-): number | undefined {
-  const rawValue = attributes[binding.attribute];
-  if (rawValue === undefined) {
-    return binding.defaultValue;
-  }
-
-  const value = Number(rawValue);
-  if (isNaN(value)) {
-    return binding.defaultValue;
-  }
-
-  // If no range mapping, return the raw value
-  if (binding.min === undefined && binding.max === undefined) {
-    return value;
-  }
-
-  // Get data range bounds (use provided or default to value itself)
-  const minValue = binding.minValue ?? value;
-  const maxValue = binding.maxValue ?? value;
-
-  // Avoid division by zero
-  if (maxValue === minValue) {
-    return binding.min ?? value;
-  }
-
-  // Normalize to 0-1 range
-  let t = (value - minValue) / (maxValue - minValue);
-  t = Math.max(0, Math.min(1, t)); // Clamp
-
-  // Apply easing
-  const easingFn = resolveEasing(binding.easing);
-  t = easingFn(t);
-
-  // Map to output range
-  const min = binding.min ?? 0;
-  const max = binding.max ?? 1;
-  return min + t * (max - min);
-}
-
-/**
- * Resolves a categorical attribute binding via dictionary lookup.
- */
-function resolveCategoricalBinding<T>(binding: CategoricalAttributeBinding<T>, attributes: Attributes): T | undefined {
-  const value = attributes[binding.attribute];
-  if (value === undefined) {
-    return binding.defaultValue;
-  }
-
-  const key = String(value);
-  if (key in binding.dict) {
-    return binding.dict[key];
-  }
-
-  return binding.defaultValue;
-}
-
-/**
- * Resolves an attribute binding to its value.
- */
-function resolveAttributeBinding<T>(
-  binding: AttributeBinding<T>,
-  attributes: Attributes,
-  graph: AbstractGraph,
-): T | undefined {
-  if (isCategoricalBinding(binding)) {
-    return resolveCategoricalBinding(binding, attributes);
-  }
-
-  if (isNumericalBinding(binding)) {
-    return resolveNumericalBinding(binding, attributes, graph) as T | undefined;
-  }
-
-  return resolveDirectBinding(binding as DirectAttributeBinding<T>, attributes);
+  return compileStatePredicate(predicate)(state);
 }
 
 /**
@@ -177,13 +106,107 @@ export function evaluateDataPredicate<A extends Attributes = Attributes>(
   predicate: DataPredicate<A>,
   attributes: A,
 ): boolean {
-  // Uses truthiness (not === true) since data attributes are arbitrary types, not strict booleans.
-  if (typeof predicate === "string") return !!attributes[predicate as keyof A];
-  if (Array.isArray(predicate)) return predicate.every((key) => !!attributes[key as keyof A]);
-  if (typeof predicate === "object" && predicate !== null) {
-    return Object.entries(predicate).every(([key, value]) => attributes[key as keyof A] === value);
+  return compileDataPredicate(predicate)(attributes);
+}
+
+/**
+ * Compiles a numerical attribute binding with range mapping.
+ */
+function compileNumericalBinding(binding: NumericalAttributeBinding): Resolver {
+  const { attribute, defaultValue, minValue: dataMin, maxValue: dataMax } = binding;
+  // If no range mapping, return the raw value
+  const mapsRange = binding.min !== undefined || binding.max !== undefined;
+  const easingFn = resolveEasing(binding.easing);
+  const flatValue = binding.min;
+  const min = binding.min ?? 0;
+  const max = binding.max ?? 1;
+
+  return (attributes, _state, _graphState, _graph, fallback) => {
+    const rawValue = attributes[attribute];
+    if (rawValue === undefined) return defaultValue ?? fallback;
+
+    const value = Number(rawValue);
+    if (isNaN(value)) return defaultValue ?? fallback;
+    if (!mapsRange) return value;
+
+    // Get data range bounds (use provided or default to value itself)
+    const minValue = dataMin ?? value;
+    const maxValue = dataMax ?? value;
+
+    // Avoid division by zero
+    if (maxValue === minValue) return flatValue ?? value;
+
+    // Normalize to 0-1 range, clamp, ease, and map to output range
+    const t = Math.max(0, Math.min(1, (value - minValue) / (maxValue - minValue)));
+    return min + easingFn(t) * (max - min);
+  };
+}
+
+/**
+ * Compiles an attribute binding (categorical dict, numerical range or direct).
+ */
+function compileAttributeBinding(binding: AttributeBinding<unknown>): Resolver {
+  if (isCategoricalBinding(binding)) {
+    const { attribute, dict, defaultValue } = binding;
+    return (attributes, _state, _graphState, _graph, fallback) => {
+      const value = attributes[attribute];
+      if (value === undefined) return defaultValue ?? fallback;
+      const key = String(value);
+      return (key in dict ? dict[key] : defaultValue) ?? fallback;
+    };
   }
-  return false;
+
+  if (isNumericalBinding(binding)) return compileNumericalBinding(binding);
+
+  const { attribute, defaultValue } = binding as DirectAttributeBinding<unknown>;
+  return (attributes, _state, _graphState, _graph, fallback) => {
+    const value = attributes[attribute];
+    return (value === undefined ? defaultValue : value) ?? fallback;
+  };
+}
+
+/**
+ * Compiles a GraphicValue into a resolver. Handles all value types:
+ * - Literal values (pass-through)
+ * - Attribute bindings (direct, numerical range, categorical dict)
+ * - Function values
+ * - Inline conditionals
+ */
+function compileValue(value: unknown): Resolver {
+  if (value === null || value === undefined) return (_a, _s, _gs, _g, fallback) => fallback;
+
+  // Literal primitives
+  if (typeof value !== "object" && typeof value !== "function") return () => value;
+
+  if (isInlineFunctionConditional(value)) {
+    const when = value.when as (a: Attributes, s: object, gs: object, g: AbstractGraph) => boolean;
+    const then = compileValue(value.then);
+    const otherwise = compileValue(value.else);
+    return (a, s, gs, g, fallback) => (when(a, s, gs, g) ? then : otherwise)(a, s, gs, g, fallback);
+  }
+
+  if (isInlineStateConditional(value)) {
+    const when = compileStatePredicate(value.whenState);
+    const then = compileValue(value.then);
+    const otherwise = compileValue(value.else);
+    return (a, s, gs, g, fallback) => (when(s) ? then : otherwise)(a, s, gs, g, fallback);
+  }
+
+  if (isInlineDataConditional(value)) {
+    const when = compileDataPredicate(value.whenData);
+    const then = compileValue(value.then);
+    const otherwise = compileValue(value.else);
+    return (a, s, gs, g, fallback) => (when(a) ? then : otherwise)(a, s, gs, g, fallback);
+  }
+
+  if (isValueFunction(value)) {
+    const fn = value as (a: Attributes, s: object, gs: object, g: AbstractGraph) => unknown;
+    return (a, s, gs, g, fallback) => fn(a, s, gs, g) ?? fallback;
+  }
+
+  if (isAttributeBinding(value)) return compileAttributeBinding(value);
+
+  return () => value;
 }
 
 /**
@@ -201,40 +224,7 @@ export function resolveGraphicValue<
   GS extends BaseGraphState = BaseGraphState,
   T = unknown,
 >(value: GraphicValue<A, S, GS, T>, attributes: A, state: S, graphState: GS, graph: AbstractGraph, defaultValue: T): T {
-  if (value === null || value === undefined) return defaultValue;
-
-  // Literal primitives are the most common case — skip all type guard checks.
-  if (typeof value !== "object" && typeof value !== "function") return value as T;
-
-  if (isInlineFunctionConditional<A, S, GS, T>(value)) {
-    const branch = value.when(attributes, state, graphState, graph) ? value.then : value.else;
-    if (branch === undefined) return defaultValue;
-    return resolveGraphicValue(branch as GraphicValue<A, S, GS, T>, attributes, state, graphState, graph, defaultValue);
-  }
-
-  if (isInlineStateConditional<A, S, GS, T>(value)) {
-    const branch = evaluateStatePredicate(value.whenState, state) ? value.then : value.else;
-    if (branch === undefined) return defaultValue;
-    return resolveGraphicValue(branch as GraphicValue<A, S, GS, T>, attributes, state, graphState, graph, defaultValue);
-  }
-
-  if (isInlineDataConditional<A, S, GS, T>(value)) {
-    const branch = evaluateDataPredicate(value.whenData, attributes) ? value.then : value.else;
-    if (branch === undefined) return defaultValue;
-    return resolveGraphicValue(branch as GraphicValue<A, S, GS, T>, attributes, state, graphState, graph, defaultValue);
-  }
-
-  if (isValueFunction<A, S, GS, T>(value)) {
-    const result = (value as ValueFunction<A, S, GS, T>)(attributes, state, graphState, graph);
-    return result ?? defaultValue;
-  }
-
-  if (isAttributeBinding<T>(value)) {
-    const result = resolveAttributeBinding(value, attributes, graph);
-    return result ?? defaultValue;
-  }
-
-  return value as T;
+  return compileValue(value)(attributes, state, graphState, graph, defaultValue) as T;
 }
 
 /**
@@ -258,7 +248,7 @@ export interface StyleAnalysis {
 
 /**
  * Classifies the state dependency of a single property value.
- * Uses the same type guards as resolveGraphicValue to stay in sync.
+ * Uses the same type guards as compileValue to stay in sync.
  */
 function classifyValue(value: unknown): StyleDependency {
   if (value === null || value === undefined) return "static";
@@ -449,101 +439,205 @@ const NODE_DEFAULT_VALUES = Object.values(DEFAULT_NODE_DISPLAY_DATA);
 const EDGE_DEFAULT_KEYS = Object.keys(DEFAULT_EDGE_DISPLAY_DATA);
 const EDGE_DEFAULT_VALUES = Object.values(DEFAULT_EDGE_DISPLAY_DATA);
 
-/**
- * Applies a single style rule's properties to the result object.
- */
-function applyStyleRule(
+type RuleApplier = (
   result: Record<string, unknown>,
-  rule: Record<string, unknown>,
   attributes: Attributes,
-  state: Record<string, unknown>,
-  graphState: Record<string, unknown>,
+  state: object,
+  graphState: object,
   graph: AbstractGraph,
-  staticDefaults: Record<string, unknown>,
-): void {
+) => void;
+
+const NOT_CONSTANT = Symbol("not constant");
+
+/**
+ * Compiles a single style rule's properties.
+ */
+function compileStyleRule(rule: Record<string, unknown>, staticDefaults: Record<string, unknown>): RuleApplier {
+  const keys: string[] = [];
+  const resolvers: Resolver[] = [];
+  // Literal primitives skip both the resolver call and the default lookup.
+  const constants: unknown[] = [];
   for (const key in rule) {
     if (RULE_CONTROL_KEYS.has(key)) continue;
-    const defaultValue = result[key] ?? staticDefaults[key];
-    result[key] = resolveGraphicValue(
-      rule[key] as GraphicValue<Attributes, BaseNodeState, BaseGraphState, unknown>,
-      attributes,
-      state as unknown as BaseNodeState,
-      graphState as unknown as BaseGraphState,
-      graph,
-      defaultValue,
-    );
+    const value = rule[key];
+    keys.push(key);
+    resolvers.push(compileValue(value));
+    const isLiteral = value !== null && value !== undefined && typeof value !== "object" && typeof value !== "function";
+    constants.push(isLiteral ? value : NOT_CONSTANT);
   }
   // Mirror depth onto labelDepth when a rule sets depth without labelDepth,
   // so label layers follow their element unless explicitly overridden.
-  if ("depth" in rule && !("labelDepth" in rule)) {
-    result.labelDepth = result.depth;
-  }
+  const mirrorDepth = "depth" in rule && !("labelDepth" in rule);
+  const count = keys.length;
+
+  return (result, attributes, state, graphState, graph) => {
+    for (let i = 0; i < count; i++) {
+      const key = keys[i];
+      const constant = constants[i];
+      result[key] =
+        constant !== NOT_CONSTANT
+          ? constant
+          : resolvers[i](attributes, state, graphState, graph, result[key] ?? staticDefaults[key]);
+    }
+    if (mirrorDepth) result.labelDepth = result.depth;
+  };
 }
 
 /**
- * Processes an array of style rules in order, applying matching ones to result.
+ * Compiles the `cases` of a matchData / matchState rule, by case key.
  */
-function applyStyleRules(
-  result: Record<string, unknown>,
-  rules: Record<string, unknown>[],
-  attributes: Attributes,
-  state: Record<string, unknown>,
-  graphState: Record<string, unknown>,
-  graph: AbstractGraph,
+function compileCases(
+  cases: Record<string, Record<string, unknown>>,
   staticDefaults: Record<string, unknown>,
-): void {
-  for (const rule of rules) {
-    if ("matchData" in rule && "cases" in rule) {
-      const key = String(attributes[rule.matchData as string] ?? "");
-      const cases = rule.cases as Record<string, Record<string, unknown>>;
-      if (key in cases) applyStyleRule(result, cases[key], attributes, state, graphState, graph, staticDefaults);
-    } else if ("matchState" in rule && "cases" in rule) {
-      const key = String(state[rule.matchState as string] ?? "");
-      const cases = rule.cases as Record<string, Record<string, unknown>>;
-      if (key in cases) applyStyleRule(result, cases[key], attributes, state, graphState, graph, staticDefaults);
-    } else if ("when" in rule && "then" in rule) {
-      const whenFn = rule.when as (
-        a: Attributes,
-        s: Record<string, unknown>,
-        gs: Record<string, unknown>,
-        g: AbstractGraph,
-      ) => boolean;
-      if (!whenFn(attributes, state, graphState, graph)) continue;
-      applyStyleRule(
-        result,
-        rule.then as Record<string, unknown>,
-        attributes,
-        state,
-        graphState,
-        graph,
-        staticDefaults,
-      );
-    } else if ("whenState" in rule && "then" in rule) {
-      if (!evaluateStatePredicate(rule.whenState as StatePredicate<Record<string, unknown>>, state)) continue;
-      applyStyleRule(
-        result,
-        rule.then as Record<string, unknown>,
-        attributes,
-        state,
-        graphState,
-        graph,
-        staticDefaults,
-      );
-    } else if ("whenData" in rule && "then" in rule) {
-      if (!evaluateDataPredicate(rule.whenData as DataPredicate, attributes)) continue;
-      applyStyleRule(
-        result,
-        rule.then as Record<string, unknown>,
-        attributes,
-        state,
-        graphState,
-        graph,
-        staticDefaults,
-      );
-    } else {
-      applyStyleRule(result, rule, attributes, state, graphState, graph, staticDefaults);
-    }
+): Map<string, RuleApplier> {
+  const compiled = new Map<string, RuleApplier>();
+  for (const key in cases) compiled.set(key, compileStyleRule(cases[key], staticDefaults));
+  return compiled;
+}
+
+/**
+ * Compiles a rule of any kind (match, conditional or plain).
+ */
+function compileRule(rule: Record<string, unknown>, staticDefaults: Record<string, unknown>): RuleApplier {
+  if ("matchData" in rule && "cases" in rule) {
+    const attribute = rule.matchData as string;
+    const cases = compileCases(rule.cases as Record<string, Record<string, unknown>>, staticDefaults);
+    return (result, a, s, gs, g) => cases.get(String(a[attribute] ?? ""))?.(result, a, s, gs, g);
   }
+  if ("matchState" in rule && "cases" in rule) {
+    const flag = rule.matchState as string;
+    const cases = compileCases(rule.cases as Record<string, Record<string, unknown>>, staticDefaults);
+    return (result, a, s, gs, g) =>
+      cases.get(String((s as Record<string, unknown>)[flag] ?? ""))?.(result, a, s, gs, g);
+  }
+  if ("when" in rule && "then" in rule) {
+    const when = rule.when as (a: Attributes, s: object, gs: object, g: AbstractGraph) => boolean;
+    const then = compileStyleRule(rule.then as Record<string, unknown>, staticDefaults);
+    return (result, a, s, gs, g) => {
+      if (when(a, s, gs, g)) then(result, a, s, gs, g);
+    };
+  }
+  if ("whenState" in rule && "then" in rule) {
+    const when = compileStatePredicate(rule.whenState);
+    const then = compileStyleRule(rule.then as Record<string, unknown>, staticDefaults);
+    return (result, a, s, gs, g) => {
+      if (when(s)) then(result, a, s, gs, g);
+    };
+  }
+  if ("whenData" in rule && "then" in rule) {
+    const when = compileDataPredicate(rule.whenData);
+    const then = compileStyleRule(rule.then as Record<string, unknown>, staticDefaults);
+    return (result, a, s, gs, g) => {
+      if (when(a)) then(result, a, s, gs, g);
+    };
+  }
+  return compileStyleRule(rule, staticDefaults);
+}
+
+/**
+ * Compiles a style declaration (object or array of rules) into one function
+ * that applies all its rules in order.
+ */
+function compileRules(
+  styleDeclaration: Record<string, unknown> | Record<string, unknown>[],
+  staticDefaults: Record<string, unknown>,
+): RuleApplier {
+  const rules = (Array.isArray(styleDeclaration) ? styleDeclaration : [styleDeclaration]).map((rule) =>
+    compileRule(rule, staticDefaults),
+  );
+  const count = rules.length;
+  return (result, attributes, state, graphState, graph) => {
+    for (let i = 0; i < count; i++) rules[i](result, attributes, state, graphState, graph);
+  };
+}
+
+/** A compiled style declaration; see {@link compileNodeStyle} and {@link compileEdgeStyle}. */
+export type CompiledStyle<D> = (
+  attributes: Attributes,
+  state: object,
+  graphState: object,
+  graph: AbstractGraph,
+  target?: D,
+) => D;
+
+/**
+ * Compiles a node style declaration. The returned function writes results
+ * directly into the target NodeDisplayData (or a fresh object if not provided).
+ * It does not set `highlighted`: that must be assigned by the caller from node state.
+ */
+export function compileNodeStyle(
+  styleDeclaration: Record<string, unknown> | Record<string, unknown>[] | undefined,
+): CompiledStyle<NodeDisplayData> {
+  const applyRules = styleDeclaration ? compileRules(styleDeclaration, DEFAULT_NODE_DISPLAY_DATA) : null;
+
+  return (attributes, state, graphState, graph, target) => {
+    let r: Record<string, unknown>;
+    if (target) {
+      r = target as unknown as Record<string, unknown>;
+      for (let i = 0, l = NODE_DEFAULT_KEYS.length; i < l; i++) {
+        r[NODE_DEFAULT_KEYS[i]] = NODE_DEFAULT_VALUES[i];
+      }
+    } else {
+      r = { ...DEFAULT_NODE_DISPLAY_DATA };
+    }
+    // x/y and optional label-background fields have no fixed default
+    // reset them so stale values from a previous render cycle don't survive into
+    // this evaluation:
+    r.x = undefined;
+    r.y = undefined;
+    r.labelBackgroundColor = undefined;
+    r.labelBackgroundPadding = undefined;
+    r.labelCursor = undefined;
+
+    if (!applyRules) {
+      // No styles, resolve from attributes with defaults
+      r.x = (attributes.x as number) ?? 0;
+      r.y = (attributes.y as number) ?? 0;
+      r.size = (attributes.size as number) ?? 10;
+      r.color = (attributes.color as string) ?? "#666";
+      r.label = (attributes.label as string) ?? "";
+      return r as unknown as NodeDisplayData;
+    }
+
+    applyRules(r, attributes, state, graphState, graph);
+    return r as unknown as NodeDisplayData;
+  };
+}
+
+/**
+ * Compiles an edge style declaration. The returned function writes results
+ * directly into the target EdgeDisplayData (or a fresh object if not provided).
+ */
+export function compileEdgeStyle(
+  styleDeclaration: Record<string, unknown> | Record<string, unknown>[] | undefined,
+): CompiledStyle<EdgeDisplayData> {
+  const applyRules = styleDeclaration ? compileRules(styleDeclaration, DEFAULT_EDGE_DISPLAY_DATA) : null;
+
+  return (attributes, state, graphState, graph, target) => {
+    let r: Record<string, unknown>;
+    if (target) {
+      r = target as unknown as Record<string, unknown>;
+      for (let i = 0, l = EDGE_DEFAULT_KEYS.length; i < l; i++) {
+        r[EDGE_DEFAULT_KEYS[i]] = EDGE_DEFAULT_VALUES[i];
+      }
+    } else {
+      r = { ...DEFAULT_EDGE_DISPLAY_DATA };
+    }
+
+    if (!applyRules) {
+      r.size = (attributes.size as number) ?? 1;
+      r.color = (attributes.color as string) ?? "#ccc";
+      r.label = (attributes.label as string) ?? "";
+      return r as unknown as EdgeDisplayData;
+    }
+
+    applyRules(r, attributes, state, graphState, graph);
+
+    // Normalize: numeric labelPosition is not rendered (treat as default/undefined)
+    if (typeof r.labelPosition === "number") r.labelPosition = undefined;
+
+    return r as unknown as EdgeDisplayData;
+  };
 }
 
 /**
@@ -571,41 +665,7 @@ export function evaluateNodeStyle<
   graph: AbstractGraph,
   target?: NodeDisplayData,
 ): NodeDisplayData {
-  const result = (target || {}) as NodeDisplayData;
-  const r = result as unknown as Record<string, unknown>;
-  for (let i = 0, l = NODE_DEFAULT_KEYS.length; i < l; i++) {
-    r[NODE_DEFAULT_KEYS[i]] = NODE_DEFAULT_VALUES[i];
-  }
-  // x/y and optional label-background fields have no fixed default
-  // reset them so stale values from a previous render cycle don't survive into
-  // this evaluation:
-  r.x = undefined;
-  r.y = undefined;
-  r.labelBackgroundColor = undefined;
-  r.labelBackgroundPadding = undefined;
-  r.labelCursor = undefined;
-
-  if (!styleDeclaration) {
-    // No styles, resolve from attributes with defaults
-    r.x = (attributes.x as number) ?? 0;
-    r.y = (attributes.y as number) ?? 0;
-    result.size = (attributes.size as number) ?? 10;
-    result.color = (attributes.color as string) ?? "#666";
-    result.label = (attributes.label as string) ?? "";
-    return result;
-  }
-
-  const rules = Array.isArray(styleDeclaration) ? styleDeclaration : [styleDeclaration];
-  applyStyleRules(
-    r,
-    rules,
-    attributes,
-    state as unknown as Record<string, unknown>,
-    graphState as unknown as Record<string, unknown>,
-    graph,
-    DEFAULT_NODE_DISPLAY_DATA as Record<string, unknown>,
-  );
-  return result;
+  return compileNodeStyle(styleDeclaration)(attributes, state, graphState, graph, target);
 }
 
 /**
@@ -632,34 +692,7 @@ export function evaluateEdgeStyle<
   graph: AbstractGraph,
   target?: EdgeDisplayData,
 ): EdgeDisplayData {
-  const result = (target || {}) as EdgeDisplayData;
-  const r = result as unknown as Record<string, unknown>;
-  for (let i = 0, l = EDGE_DEFAULT_KEYS.length; i < l; i++) {
-    r[EDGE_DEFAULT_KEYS[i]] = EDGE_DEFAULT_VALUES[i];
-  }
-
-  if (!styleDeclaration) {
-    result.size = (attributes.size as number) ?? 1;
-    result.color = (attributes.color as string) ?? "#ccc";
-    result.label = (attributes.label as string) ?? "";
-    return result;
-  }
-
-  const rules = Array.isArray(styleDeclaration) ? styleDeclaration : [styleDeclaration];
-  applyStyleRules(
-    r,
-    rules,
-    attributes,
-    state as unknown as Record<string, unknown>,
-    graphState as unknown as Record<string, unknown>,
-    graph,
-    DEFAULT_EDGE_DISPLAY_DATA as unknown as Record<string, unknown>,
-  );
-
-  // Normalize: numeric labelPosition is not rendered (treat as default/undefined)
-  if (typeof r.labelPosition === "number") r.labelPosition = undefined;
-
-  return result;
+  return compileEdgeStyle(styleDeclaration)(attributes, state, graphState, graph, target);
 }
 
 /**

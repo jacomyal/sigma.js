@@ -591,4 +591,26 @@ describe("Compiled styles and shared default states", () => {
         }),
     ).toThrow(TypeError);
   });
+
+  test<SigmaTestContext>("mutating styles after the constructor has no effect", ({ container }) => {
+    const override: Record<string, unknown> = { color: "#ff0000" };
+    const sigma = new Sigma(createGraph(), container, {
+      styles: { nodes: [DEFAULT_STYLES.nodes, override], edges: DEFAULT_STYLES.edges },
+    });
+
+    override.color = "#00ff00";
+    sigma.refresh();
+
+    expect(sigma.getNodeDisplayData("n1")?.color).toBe("#ff0000");
+    sigma.kill();
+  });
+
+  test<SigmaTestContext>("a malformed rule throws at construction, even if it never matches", ({ container }) => {
+    expect(
+      () =>
+        new Sigma(createGraph(), container, {
+          styles: { nodes: [DEFAULT_STYLES.nodes, { whenData: "never", then: null }] as never },
+        }),
+    ).toThrow();
+  });
 });

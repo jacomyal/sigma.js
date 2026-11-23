@@ -32,11 +32,12 @@ import { SDFAtlasManager } from "./core/sdf-atlas";
 import { SigmaInternals } from "./core/sigma-internals";
 import { StateManager } from "./core/state-manager";
 import {
+  CompiledStyle,
   ResolvedStageStyle,
   StyleAnalysis,
   analyzeStyleDeclaration,
-  evaluateEdgeStyle,
-  evaluateNodeStyle,
+  compileEdgeStyle,
+  compileNodeStyle,
   evaluateStageStyle,
 } from "./core/styles";
 import {
@@ -239,6 +240,9 @@ export default class Sigma<
 
   // New v4 API: primitives and styles declarations
   private stylesDeclaration: NonNullable<SigmaOptions<N, E, G, NS, ES, GS, P>["styles"]> | null = null;
+  // Node and edge styles, compiled once from stylesDeclaration
+  private nodeStyle!: CompiledStyle<NodeDisplayData>;
+  private edgeStyle!: CompiledStyle<EdgeDisplayData>;
   private resolvedStageStyle: ResolvedStageStyle = {};
 
   // Internal states
@@ -329,6 +333,9 @@ export default class Sigma<
     // Store reducers
     this.nodeReducer = nodeReducer ?? null;
     this.edgeReducer = edgeReducer ?? null;
+
+    this.nodeStyle = compileNodeStyle(this.stylesDeclaration!.nodes as Record<string, unknown>);
+    this.edgeStyle = compileEdgeStyle(this.stylesDeclaration!.edges as Record<string, unknown>);
 
     // Analyze style declarations for dependency level and position attribute names.
     // Reducers are opaque functions that receive state, so force "graph-state".
@@ -1435,8 +1442,8 @@ export default class Sigma<
   }
 
   /**
-   * Applies position fallback and state fields after evaluateNodeStyle.
-   * evaluateNodeStyle writes style properties directly into `data`; this patches
+   * Applies position fallback and state fields after the node style.
+   * The node style writes style properties directly into `data`; this patches
    * the remaining fields that come from attributes or state, not from style rules.
    */
   private postEvaluateNode(data: NodeDisplayData, attrs: Attributes, nodeState: BaseNodeState): void {
@@ -1466,15 +1473,13 @@ export default class Sigma<
     const nodeState = this.stateManager.peekNodeState(key);
 
     // Reuse the existing cached object if available to avoid allocation pressure.
-    // evaluateNodeStyle resets all fields before writing, so stale values don't survive.
-    let data: NodeDisplayData = (this.internals.nodeDataCache[key] || {}) as NodeDisplayData;
-    evaluateNodeStyle(
-      this.stylesDeclaration!.nodes as Record<string, unknown>,
+    // The style resets all fields before writing, so stale values don't survive.
+    let data = this.nodeStyle(
       attrs,
       nodeState,
       this.stateManager.graphState,
       this.internals.graph,
-      data,
+      this.internals.nodeDataCache[key],
     );
     this.postEvaluateNode(data, attrs, nodeState);
 
@@ -1556,8 +1561,8 @@ export default class Sigma<
   }
 
   /**
-   * Applies variable fallbacks after evaluateEdgeStyle.
-   * evaluateEdgeStyle writes style properties directly into `data`; this patches
+   * Applies variable fallbacks after the edge style.
+   * The edge style writes style properties directly into `data`; this patches
    * declared primitive variables with attribute or default fallbacks.
    */
   private postEvaluateEdge(data: EdgeDisplayData, attrs: Attributes): void {
@@ -1570,7 +1575,7 @@ export default class Sigma<
 
   /**
    * Computes and injects the spread variable for parallel edges.
-   * Must be called after evaluateEdgeStyle since spread is geometry-derived, not styled.
+   * Must be called after the edge style since spread is geometry-derived, not styled.
    */
   private applyEdgeSpread(edge: string, data: EdgeDisplayData, edgeState: FullEdgeState<ES>): void {
     if (edgeState.parallelCount <= 1) return;
@@ -1609,16 +1614,8 @@ export default class Sigma<
   ): void {
     const edgeState = this.stateManager.peekEdgeState(key);
 
-    // Evaluate styles directly into a fresh display data object
-    let data: EdgeDisplayData = {} as EdgeDisplayData;
-    evaluateEdgeStyle(
-      this.stylesDeclaration!.edges as Record<string, unknown>,
-      attrs,
-      edgeState,
-      this.stateManager.graphState,
-      this.internals.graph,
-      data,
-    );
+    // Evaluate styles into a fresh display data object
+    let data = this.edgeStyle(attrs, edgeState, this.stateManager.graphState, this.internals.graph);
     this.postEvaluateEdge(data, attrs);
 
     // Apply reducer if provided
@@ -2858,14 +2855,7 @@ export default class Sigma<
     const oldLabelRotationAlignment = data.labelRotationAlignment;
     const oldColor = data.color;
 
-    evaluateNodeStyle(
-      this.stylesDeclaration!.nodes as Record<string, unknown>,
-      attrs,
-      nodeState,
-      this.stateManager.graphState,
-      this.internals.graph,
-      data,
-    );
+    this.nodeStyle(attrs, nodeState, this.stateManager.graphState, this.internals.graph, data);
     this.postEvaluateNode(data, attrs, nodeState);
 
     // Update raw graph coords and normalize
@@ -2984,14 +2974,7 @@ export default class Sigma<
     const oldHead = data.head;
     const oldTail = data.tail;
 
-    evaluateEdgeStyle(
-      this.stylesDeclaration!.edges as Record<string, unknown>,
-      attrs,
-      edgeState,
-      this.stateManager.graphState,
-      this.internals.graph,
-      data,
-    );
+    this.edgeStyle(attrs, edgeState, this.stateManager.graphState, this.internals.graph, data);
     this.postEvaluateEdge(data, attrs);
 
     // Recompute spread variable for parallel edges
