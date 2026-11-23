@@ -628,6 +628,21 @@ describe("Edge slots and picking", () => {
     expectDistinctPickingIds(sigma);
   });
 
+  test("re-adding a dropped node keeps node and edge picking IDs disjoint", async () => {
+    const graph = createSquareGraph();
+    const sigma = mount(graph, edgeEvents);
+    await nextFrame();
+
+    graph.dropNode("n4");
+    await nextFrame();
+    graph.addNode("n4", { x: 0, y: 100 });
+    await nextFrame();
+
+    expectPickableAtPosition(sigma, "n4");
+    for (const edge of graph.edges()) expectEdgePickableAtMidpoint(sigma, edge);
+    expectDistinctPickingIds(sigma);
+  });
+
   test("a dropped edge leaves no stale edge label hit", async () => {
     const graph = createSquareGraph();
     const sigma = mount(graph, {
