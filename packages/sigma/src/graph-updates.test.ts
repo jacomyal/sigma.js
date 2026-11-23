@@ -9,6 +9,7 @@ import { createElement } from "sigma/utils";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { findPickingPosition, hoverNode } from "./_test-helpers";
+import { hitAt, pickingIdOf } from "./core/interactive-kinds";
 
 const instances: Sigma[] = [];
 
@@ -392,7 +393,7 @@ describe("Stale hover reads (regression)", () => {
 
     const internals = sigma["internals"];
     const resolver = internals.hoverResolver;
-    const staleId = internals.pickingState.idsByKind.node.get("n1")!;
+    const staleId = pickingIdOf(internals.pickingState, "node", "n1");
     const lastEvent = resolver["lastEvent"]!;
 
     graph.clear();
@@ -412,7 +413,7 @@ describe("Stale hover reads (regression)", () => {
 
     const internals = sigma["internals"];
     const resolver = internals.hoverResolver;
-    const staleId = internals.pickingState.idsByKind.node.get("n1")!;
+    const staleId = pickingIdOf(internals.pickingState, "node", "n1");
     const lastEvent = resolver["lastEvent"]!;
 
     graph.dropNode("n1");
@@ -522,6 +523,130 @@ describe("Data texture slots (regression)", () => {
 
     expect(sigma.getNodeDataTexture().getHighWaterMark()).toBe(100);
     expect(sigma["internals"].edgeDataTexture!.getHighWaterMark()).toBe(99);
+  });
+});
+
+describe("Edge slots and picking", () => {
+  // A square n1-n2-n3-n4 with three of its sides as edges.
+  function createSquareGraph(): Graph {
+    const graph = new Graph();
+    graph.addNode("n1", { x: 0, y: 0 });
+    graph.addNode("n2", { x: 100, y: 0 });
+    graph.addNode("n3", { x: 100, y: 100 });
+    graph.addNode("n4", { x: 0, y: 100 });
+    graph.addEdgeWithKey("e12", "n1", "n2", { size: 6, label: "E12" });
+    graph.addEdgeWithKey("e23", "n2", "n3", { size: 6, label: "E23" });
+    graph.addEdgeWithKey("e34", "n3", "n4", { size: 6, label: "E34" });
+    return graph;
+  }
+
+  const edgeEvents: SigmaOptions = { settings: { enableEdgeEvents: true } };
+
+  function expectEdgePickableAtMidpoint(sigma: Sigma, edge: string): void {
+    const graph = sigma.getGraph();
+    const source = graph.getNodeAttributes(graph.source(edge)) as Coordinates;
+    const target = graph.getNodeAttributes(graph.target(edge)) as Coordinates;
+    const expected = sigma.graphToViewport({ x: (source.x + target.x) / 2, y: (source.y + target.y) / 2 });
+    const actual = findPickingPosition(sigma, "edge", edge);
+    expect(actual, edge).not.toBeNull();
+    expect(actual!.x).toBeCloseTo(expected.x, -1);
+    expect(actual!.y).toBeCloseTo(expected.y, -1);
+  }
+
+  // Every node and edge has its own picking ID, which resolves back to it.
+  function expectDistinctPickingIds(sigma: Sigma): void {
+    const state = sigma["internals"].pickingState;
+    const graph = sigma.getGraph();
+    const items = [
+      ...graph.nodes().map((key) => ({ kind: "node" as const, key })),
+      ...graph.edges().map((key) => ({ kind: "edge" as const, key })),
+    ];
+    const ids = items.map(({ kind, key }) => pickingIdOf(state, kind, key));
+    expect(ids.every((id) => id > 0)).toBe(true);
+    expect(new Set(ids).size).toBe(ids.length);
+    items.forEach((item, i) => expect(hitAt(state, ids[i])).toEqual(item));
+  }
+
+  test("an edge added in a freed slot is pickable, and the dropped one is not", async () => {
+    const graph = createSquareGraph();
+    const sigma = mount(graph, edgeEvents);
+    await nextFrame();
+
+    const state = sigma["internals"].pickingState;
+    const texture = sigma["internals"].edgeDataTexture!;
+    const freedSlot = texture.getIndex("e12");
+    const staleId = pickingIdOf(state, "edge", "e12");
+
+    graph.dropEdge("e12");
+    graph.addEdgeWithKey("e41", "n4", "n1", { size: 6 });
+    expect(texture.getIndex("e41")).toBe(freedSlot);
+    // A picking read landing before the next render finds nothing.
+    expect(hitAt(state, staleId)).toBeNull();
+
+    await nextFrame();
+    expect(findPickingPosition(sigma, "edge", "e12")).toBeNull();
+    for (const edge of ["e23", "e34", "e41"]) expectEdgePickableAtMidpoint(sigma, edge);
+    expectDistinctPickingIds(sigma);
+  });
+
+  test("a partial repaint of an edge keeps its picking ID", async () => {
+    const graph = createSquareGraph();
+    const sigma = mount(graph, edgeEvents);
+    await nextFrame();
+
+    sigma.refresh({ partialGraph: { edges: ["e23"] }, skipIndexation: true });
+    await nextFrame();
+
+    for (const edge of graph.edges()) expectEdgePickableAtMidpoint(sigma, edge);
+    expectDistinctPickingIds(sigma);
+  });
+
+  test("moving a node keeps edge picking IDs valid without reprocessing edges", async () => {
+    const graph = createSquareGraph();
+    const sigma = mount(graph, edgeEvents);
+    await nextFrame();
+    const processEdges = vi.spyOn(sigma as unknown as { processEdges(): void }, "processEdges");
+
+    graph.setNodeAttribute("n2", "y", 50);
+    await nextFrame();
+
+    expect(processEdges).not.toHaveBeenCalled();
+    for (const edge of graph.edges()) expectEdgePickableAtMidpoint(sigma, edge);
+    expectDistinctPickingIds(sigma);
+  });
+
+  test("adding a node keeps node and edge picking IDs disjoint", async () => {
+    const graph = createSquareGraph();
+    const sigma = mount(graph, edgeEvents);
+    await nextFrame();
+
+    graph.addNode("n5", { x: 50, y: 50 });
+    await nextFrame();
+
+    expectPickableAtPosition(sigma, "n5");
+    for (const edge of graph.edges()) expectEdgePickableAtMidpoint(sigma, edge);
+    expectDistinctPickingIds(sigma);
+  });
+
+  test("a dropped edge leaves no stale edge label hit", async () => {
+    const graph = createSquareGraph();
+    const sigma = mount(graph, {
+      settings: { enableEdgeEvents: true, renderEdgeLabels: true, edgeLabelEvents: "separate" },
+      edgeReducer: (_key, data) => ({ ...data, labelVisibility: "visible" }),
+    });
+    await nextFrame();
+
+    const state = sigma["internals"].pickingState;
+    const staleLabelId = pickingIdOf(state, "edgeLabel", "e12");
+    expect(staleLabelId).toBeGreaterThan(0);
+
+    graph.dropEdge("e12");
+    expect(hitAt(state, staleLabelId)).toBeNull();
+
+    await nextFrame();
+    const labelId = pickingIdOf(state, "edgeLabel", "e23");
+    expect(hitAt(state, labelId)).toEqual({ kind: "edgeLabel", key: "e23" });
+    expect(findPickingPosition(sigma, "edgeLabel", "e23")).not.toBeNull();
   });
 });
 

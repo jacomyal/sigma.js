@@ -5,6 +5,8 @@ import {
   PickingState,
   allocateLabelIds,
   createPickingState,
+  hitAt,
+  pickingIdOf,
   registerItem,
   resetKind,
 } from "./interactive-kinds";
@@ -13,9 +15,23 @@ import { AnyInternals } from "./sigma-internals";
 const internals = (nodeLabelEvents: unknown, edgeLabelEvents: unknown = false): AnyInternals =>
   ({ settings: { nodeLabelEvents, edgeLabelEvents } }) as AnyInternals;
 
+// Items are found by their index in the picking state itself, as sigma does
+// from its item positions.
+function createState(): PickingState {
+  const state: PickingState = createPickingState({
+    node: (key) => state.keys.node.indexOf(key),
+    edge: (key) => state.keys.edge.indexOf(key),
+  });
+  return state;
+}
+
 /** All allocated (kind, key, id) triples. */
 function allAllocations(state: PickingState): { kind: string; key: string; id: number }[] {
-  return KIND_NAMES.flatMap((kind) => [...state.idsByKind[kind]].map(([key, id]) => ({ kind, key, id })));
+  return KIND_NAMES.flatMap((kind) =>
+    state.keys[kind]
+      .filter((key): key is string => key !== undefined)
+      .map((key) => ({ kind, key, id: pickingIdOf(state, kind, key) })),
+  );
 }
 
 function expectConsistent(state: PickingState): void {
@@ -25,7 +41,7 @@ function expectConsistent(state: PickingState): void {
   expect(new Set(ids).size).toBe(ids.length);
   // Every allocated ID resolves back to its own (kind, key)
   for (const { kind, key, id } of allocations) {
-    expect(state.lookup[id]).toEqual({ kind, key });
+    expect(hitAt(state, id)).toEqual({ kind, key });
   }
 }
 
@@ -39,7 +55,7 @@ function fullProcess(state: PickingState): void {
 
 describe("allocateLabelIds", () => {
   test("a full process gives every kind a disjoint range", () => {
-    const state = createPickingState();
+    const state = createState();
     fullProcess(state);
     allocateLabelIds(state, internals("separate", "separate"));
 
@@ -47,7 +63,7 @@ describe("allocateLabelIds", () => {
   });
 
   test("a nodes-only reprocess keeps label IDs disjoint from preserved edge IDs", () => {
-    const state = createPickingState();
+    const state = createState();
     fullProcess(state);
     allocateLabelIds(state, internals("separate"));
     const before = allAllocations(state);
@@ -64,7 +80,7 @@ describe("allocateLabelIds", () => {
   });
 
   test("a nodes-only reprocess with a removed node leaves no collision", () => {
-    const state = createPickingState();
+    const state = createState();
     fullProcess(state);
     allocateLabelIds(state, internals("separate"));
 

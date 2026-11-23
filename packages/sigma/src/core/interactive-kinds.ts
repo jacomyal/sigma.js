@@ -112,110 +112,128 @@ export const KIND_NAMES: KindName[] = ["node", "edge", "nodeLabel", "edgeLabel"]
 /**
  * Picking state, rebuilt incrementally during each render cycle. Owns the
  * full picking-ID layout; programs query `pickingIdOf` to know what to write,
- * and `lookup[id]` resolves a framebuffer pixel back to a hit.
+ * and `hitAt` resolves a framebuffer pixel back to a hit.
+ *
+ * Each kind owns a contiguous range of IDs: the item at index `i` of a kind's
+ * `keys` has ID `offsets[kind] + i`. Registering an item is an array push, so
+ * no map is built per item. Going from a key to its ID uses `indexOf`, which
+ * sigma answers from its own item positions.
  */
 export interface PickingState {
-  /** lookup[id] = hit at picking ID `id`, or null. Index 0 reserved. */
-  lookup: (Hit | null)[];
-  /** Per-kind id maps. */
-  idsByKind: Record<KindName, Map<string, number>>;
-  /** Internal allocation counter; advanced by `registerItem`. */
-  nextId: number;
+  /** First picking ID of each kind's range. ID 0 is reserved. */
+  offsets: Record<KindName, number>;
+  /**
+   * Keys by index in each kind's range, undefined once unregistered. A label
+   * kind shares its parent's array when enabled, and is empty otherwise.
+   */
+  keys: Record<KindName, (string | undefined)[]>;
+  /** Index of a node or edge in its kind's range, or -1. */
+  indexOf: Record<ParentKindName, (key: string) => number>;
 }
 
-export function createPickingState(): PickingState {
+type ParentKindName = "node" | "edge";
+
+export function createPickingState(indexOf: Record<ParentKindName, (key: string) => number>): PickingState {
   return {
-    lookup: [null],
-    idsByKind: { node: new Map(), edge: new Map(), nodeLabel: new Map(), edgeLabel: new Map() },
-    nextId: 1,
+    offsets: { node: 1, edge: 1, nodeLabel: 1, edgeLabel: 1 },
+    keys: { node: [], edge: [], nodeLabel: [], edgeLabel: [] },
+    indexOf,
   };
 }
 
 /** The picking ID for `(kind, key)`, or 0 if unallocated. */
 export function pickingIdOf(state: PickingState, kind: KindName, key: string): number {
-  return state.idsByKind[kind].get(key) ?? 0;
+  const keys = state.keys[kind];
+  if (keys.length === 0) return 0;
+  const index = state.indexOf[(KIND_REGISTRY[kind].parent ?? kind) as ParentKindName](key);
+  return index >= 0 && keys[index] === key ? state.offsets[kind] + index : 0;
+}
+
+/** The hit at picking ID `id`, or null. */
+export function hitAt(state: PickingState, id: number): Hit | null {
+  for (const kind of KIND_NAMES) {
+    const index = id - state.offsets[kind];
+    const keys = state.keys[kind];
+    if (index < 0 || index >= keys.length) continue;
+    const key = keys[index];
+    return key === undefined ? null : { kind, key };
+  }
+  return null;
 }
 
 /**
- * Clear `kind`'s allocations and any descendant (label-style) kind, and reset
- * the allocation counter to where `kind`'s range begins (= total size of all
- * kinds that come before it). Call before iterating items to (re)assign IDs.
+ * Clear `kind`'s allocations and any descendant (label-style) kind, and start
+ * `kind`'s range right after the kinds that come before it. Call before
+ * iterating items to (re)assign IDs.
  */
 export function resetKind(state: PickingState, kind: KindName): void {
   for (const k of KIND_NAMES) {
-    if (k === kind || KIND_REGISTRY[k].parent === kind) {
-      for (const id of state.idsByKind[k].values()) state.lookup[id] = null;
-      state.idsByKind[k] = new Map();
-    }
+    if (k === kind || KIND_REGISTRY[k].parent === kind) state.keys[k] = [];
   }
   let start = 1;
   for (const k of KIND_NAMES) {
     if (k === kind) break;
-    start += state.idsByKind[k].size;
+    start += state.keys[k].length;
   }
-  state.nextId = start;
+  state.offsets[kind] = start;
 }
 
-/** Assign the next available picking ID to `(kind, key)`. Returns the ID. */
+/** Assign the next picking ID of `kind` to `key`. Returns the ID. */
 export function registerItem(state: PickingState, kind: KindName, key: string): number {
-  const id = state.nextId++;
-  state.idsByKind[kind].set(key, id);
-  state.lookup[id] = { kind, key };
-  return id;
+  const keys = state.keys[kind];
+  keys.push(key);
+  return state.offsets[kind] + keys.length - 1;
 }
 
-/** Forget `(kind, key)` and its label kinds, so stale picking reads resolve to null. */
-export function unregisterItem(state: PickingState, kind: KindName, key: string): void {
-  for (const k of kindsDependingOn(kind)) {
-    const id = state.idsByKind[k].get(key);
-    if (id === undefined) continue;
-    state.lookup[id] = null;
-    state.idsByKind[k].delete(key);
-  }
+/**
+ * Forget a node or edge, and so its label kinds, so stale picking reads
+ * resolve to null. Must be called before sigma forgets the item's position.
+ */
+export function unregisterItem(state: PickingState, kind: ParentKindName, key: string): void {
+  const index = state.indexOf[kind](key);
+  const keys = state.keys[kind];
+  if (index >= 0 && keys[index] === key) keys[index] = undefined;
 }
 
 /**
  * After node + edge IDs are assigned, give each enabled parent-linked kind
  * its own contiguous range right after the existing allocation. Label kinds
- * borrow their parent's keys in the parent's iteration order.
+ * borrow their parent's keys in the parent's order.
  */
 export function allocateLabelIds(state: PickingState, i: AnyInternals): void {
-  // Clear any prior label allocations.
-  for (const name of KIND_NAMES) {
-    if (KIND_REGISTRY[name].parent === null) continue;
-    for (const id of state.idsByKind[name].values()) state.lookup[id] = null;
-    state.idsByKind[name] = new Map();
-  }
-
-  // `nextId` is stale after a partial process: restart after the highest parent ID
-  state.nextId = 1;
+  // After a partial process, restart after the highest parent ID
+  let nextId = 1;
   for (const name of KIND_NAMES) {
     if (KIND_REGISTRY[name].parent !== null) continue;
-    for (const id of state.idsByKind[name].values()) if (id >= state.nextId) state.nextId = id + 1;
+    nextId = Math.max(nextId, state.offsets[name] + state.keys[name].length);
   }
 
   for (const name of KIND_NAMES) {
     const entry = KIND_REGISTRY[name];
-    if (entry.parent === null || !entry.isEnabled(i)) continue;
-    for (const parentKey of state.idsByKind[entry.parent].keys()) {
-      state.idsByKind[name].set(parentKey, state.nextId);
-      state.lookup[state.nextId] = { kind: name, key: parentKey };
-      state.nextId++;
-    }
+    if (entry.parent === null) continue;
+    state.offsets[name] = nextId;
+    state.keys[name] = entry.isEnabled(i) ? state.keys[entry.parent] : [];
+    nextId += state.keys[name].length;
   }
 }
 
+/** A copy of the allocation, to compare with a later one. */
+export type PickingAllocation = Pick<PickingState, "offsets" | "keys">;
+
+export function snapshotPickingAllocation(state: PickingState): PickingAllocation {
+  return { offsets: { ...state.offsets }, keys: { ...state.keys } };
+}
+
 /** Do two allocations map every (kind, key) to the same picking ID? */
-export function samePickingAllocation(
-  a: Record<KindName, Map<string, number>>,
-  b: Record<KindName, Map<string, number>>,
-): boolean {
+export function samePickingAllocation(a: PickingAllocation, b: PickingAllocation): boolean {
   for (const kind of KIND_NAMES) {
-    const mapA = a[kind];
-    const mapB = b[kind];
-    if (mapA === mapB) continue;
-    if (mapA.size !== mapB.size) return false;
-    for (const [key, id] of mapA) if (mapB.get(key) !== id) return false;
+    const keysA = a.keys[kind];
+    const keysB = b.keys[kind];
+    if (keysA.length !== keysB.length) return false;
+    if (keysA.length === 0) continue;
+    if (a.offsets[kind] !== b.offsets[kind]) return false;
+    if (keysA === keysB) continue;
+    for (let j = 0, l = keysA.length; j < l; j++) if (keysA[j] !== keysB[j]) return false;
   }
   return true;
 }

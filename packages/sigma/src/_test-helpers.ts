@@ -3,7 +3,7 @@ import { Coordinates } from "sigma/types";
 import { indexToColor } from "sigma/utils";
 import { expect, vi } from "vitest";
 
-import { KindName } from "./core/interactive-kinds";
+import { KindName, pickingIdOf } from "./core/interactive-kinds";
 
 /**
  * Moves the pointer over `node` and waits for its async hover resolution.
@@ -22,7 +22,7 @@ export async function hoverNode(sigma: Sigma, node: string): Promise<void> {
  */
 export function findPickingPosition(sigma: Sigma, kind: KindName, key: string): Coordinates | null {
   const internals = sigma["internals"];
-  const id = internals.pickingState.idsByKind[kind].get(key);
+  const id = pickingIdOf(internals.pickingState, kind, key);
   if (!id) return null;
 
   const gl = sigma["webGLContext"]!;

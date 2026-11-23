@@ -21,10 +21,12 @@ import {
   allocateLabelIds,
   createPickingState,
   getCursor,
+  hitAt,
   pickingIdOf,
   registerItem,
   resetKind,
   samePickingAllocation,
+  snapshotPickingAllocation,
   unregisterItem,
 } from "./core/interactive-kinds";
 import { LabelRenderer } from "./core/label-renderer";
@@ -227,7 +229,10 @@ export default class Sigma<
   private graphToViewportRatio = 1;
   // Sole source of truth for picking-ID encoding. The label and partial-refresh
   // paths query this via `pickingIdOf`; nothing else in sigma touches IDs.
-  private pickingState: PickingState = createPickingState();
+  private pickingState: PickingState = createPickingState({
+    node: (key) => this.nodeProgramIndex[key] ?? -1,
+    edge: (key) => this.edgePositions[this.internals.edgeDataTexture?.getIndex(key) ?? -1] ?? -1,
+  });
   private prevNodeVisibilities: Record<string, string | undefined> = {};
 
   // Starting dimensions
@@ -448,7 +453,7 @@ export default class Sigma<
       getPixelRatio: () => this.internals.pixelRatio,
       getDownSizingRatio: () => this.internals.settings.pickingDownSizingRatio,
       isRenderPending: () => this.renderFrame !== null,
-      onIndex: (index, event) => updateHover(this.internals, this.pickingState.lookup[index] ?? null, event),
+      onIndex: (index, event) => updateHover(this.internals, hitAt(this.pickingState, index), event),
     });
 
     // Generate programs from primitives (uses defaults when not provided)
@@ -665,7 +670,7 @@ export default class Sigma<
       this.internals.settings.pickingDownSizingRatio,
     );
     const index = colorToIndex(...color);
-    return this.pickingState.lookup[index] ?? null;
+    return hitAt(this.pickingState, index);
   }
 
   private bindEventHandlers(): this {
@@ -1051,13 +1056,13 @@ export default class Sigma<
   private processData(): void {
     this.emit("beforeProcess");
     this.internals.attachmentManager?.clear();
-    const previousIds = { ...this.pickingState.idsByKind };
+    const previousAllocation = snapshotPickingAllocation(this.pickingState);
     const visibilityChanged = this.processNodes();
     if (this.pendingProcess === "full" || visibilityChanged) this.processEdges();
     // Allocate label IDs after node/edge IDs. On a nodes-only refresh the
     // cached edge IDs in the picking state are preserved.
     allocateLabelIds(this.pickingState, this.internals);
-    if (!samePickingAllocation(previousIds, this.pickingState.idsByKind)) this.internals.hoverResolver.invalidate();
+    if (!samePickingAllocation(previousAllocation, this.pickingState)) this.internals.hoverResolver.invalidate();
     this.pendingProcess = "none";
     this.emit("afterProcess");
   }
@@ -1698,13 +1703,14 @@ export default class Sigma<
    * @param key The edge's graphology ID
    */
   private removeEdge(key: string): void {
+    // Before resetting the position, which picking reads to find the edge
+    unregisterItem(this.pickingState, "edge", key);
     const slot = this.internals.edgeDataTexture!.getIndex(key);
     if (slot >= 0) {
       this.internals.edgeData[slot] = undefined;
       this.edgePositions[slot] = -1;
     }
     this.internals.edgeDataTexture!.free(key);
-    unregisterItem(this.pickingState, "edge", key);
     // Remove from state
     this.stateManager.removeEdge(key);
     // Remove from forced label
