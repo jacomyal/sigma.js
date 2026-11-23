@@ -372,7 +372,8 @@ describe("Camera", function () {
 
     test("it should stop the running animation when the camera gets disabled.", async function () {
       const camera = new Camera();
-      const duration = 500;
+      // Long enough for the animation to still run once a busy main thread lets a frame through.
+      const duration = 5000;
       const delay = 50;
       const ends: boolean[] = [];
 
@@ -381,7 +382,7 @@ describe("Camera", function () {
       });
 
       const pending = camera.animate({ x: 10 }, { duration });
-      await wait(delay);
+      await vi.waitFor(() => expect(camera.x).toBeGreaterThan(0.5));
       camera.enabled = false;
 
       await pending;
