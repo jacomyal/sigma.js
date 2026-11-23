@@ -501,3 +501,25 @@ describe("Sigma v4 API", () => {
     });
   });
 });
+
+describe("Compiled styles and shared default states", () => {
+  function createGraph(): Graph {
+    const graph = new Graph();
+    graph.addNode("n1", { x: 0, y: 0 });
+    graph.addNode("n2", { x: 1, y: 1 });
+    graph.addEdgeWithKey("e1", "n1", "n2");
+    return graph;
+  }
+
+  test<SigmaTestContext>("a node reducer mutating a default state throws", ({ container }) => {
+    expect(
+      () =>
+        new Sigma(createGraph(), container, {
+          nodeReducer: (_key, data, _attrs, state) => {
+            (state as { isHighlighted: boolean }).isHighlighted = true;
+            return data;
+          },
+        }),
+    ).toThrow(TypeError);
+  });
+});

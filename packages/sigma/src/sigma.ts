@@ -349,11 +349,7 @@ export default class Sigma<
 
     // Initialize edge group index (tracks parallel edges for spread rendering)
     this.edgeGroups = new EdgeGroupIndex(graph, (edges, count) => {
-      for (let i = 0; i < edges.length; i++) {
-        const state = this.stateManager.getEdgeState(edges[i]);
-        state.parallelIndex = i;
-        state.parallelCount = count;
-      }
+      edges.forEach((edge, i) => this.stateManager.setParallelState(edge, i, count));
     });
 
     const dragManager = new DragManager(
@@ -1437,7 +1433,7 @@ export default class Sigma<
    * @param attrs The node's attributes, when the caller already has them
    */
   private addNode(key: string, attrs: N = this.internals.graph.getNodeAttributes(key)): void {
-    const nodeState = this.stateManager.getNodeState(key);
+    const nodeState = this.stateManager.peekNodeState(key);
 
     // Reuse the existing cached object if available to avoid allocation pressure.
     // evaluateNodeStyle resets all fields before writing, so stale values don't survive.
@@ -1572,7 +1568,7 @@ export default class Sigma<
    * @param attrs The edge's attributes, when the caller already has them
    */
   private addEdge(key: string, attrs: E = this.internals.graph.getEdgeAttributes(key)): void {
-    const edgeState = this.stateManager.getEdgeState(key);
+    const edgeState = this.stateManager.peekEdgeState(key);
 
     // Evaluate styles directly into a fresh display data object
     let data: EdgeDisplayData = {} as EdgeDisplayData;
@@ -1755,7 +1751,7 @@ export default class Sigma<
     this.edgeTextureIndexCache[edge] = edgeTextureIndex;
 
     const isSelfLoop = source === target;
-    const isParallel = !isSelfLoop && (this.stateManager.getEdgeState(edge)?.parallelCount ?? 1) > 1;
+    const isParallel = !isSelfLoop && this.stateManager.peekEdgeState(edge).parallelCount > 1;
     const { pathId, headId, tailId, headLengthRatio, tailLengthRatio } = this.edgeProgram.resolveEdgeIds(
       data,
       isSelfLoop,
@@ -2779,7 +2775,7 @@ export default class Sigma<
 
     // Re-evaluate style directly into the cached display data object
     const attrs = this.internals.graph.getNodeAttributes(node);
-    const nodeState = this.stateManager.getNodeState(node);
+    const nodeState = this.stateManager.peekNodeState(node);
 
     // Save old values before patching
     const oldSize = data.size;
@@ -2901,7 +2897,7 @@ export default class Sigma<
 
     // Re-evaluate style directly into the cached display data object
     const attrs = this.internals.graph.getEdgeAttributes(edge);
-    const edgeState = this.stateManager.getEdgeState(edge);
+    const edgeState = this.stateManager.peekEdgeState(edge);
 
     // Save old values before patching (for skip checks below)
     const oldDepth = data.depth;

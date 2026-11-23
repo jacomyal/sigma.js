@@ -27,6 +27,9 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
   // Per-item state maps (lazily populated on first access).
   private nodeStates: Map<string, FullNodeState<NS>> = new Map();
   private edgeStates: Map<string, FullEdgeState<ES>> = new Map();
+  // Shared by all items without a stored state, so most items never get one.
+  private defaultNodeState: FullNodeState<NS>;
+  private defaultEdgeState: FullEdgeState<ES>;
 
   // Graph-level state, kept up to date by updateGraphStateFrom* methods.
   graphState: FullGraphState<GS>;
@@ -49,9 +52,12 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
     private customGraphStateDefaults?: GS,
   ) {
     this.graphState = createGraphState<GS>(customGraphStateDefaults);
+    this.defaultNodeState = Object.freeze(createNodeState<NS>(customNodeStateDefaults));
+    this.defaultEdgeState = Object.freeze(createEdgeState<ES>(customEdgeStateDefaults));
   }
 
-  // State accessors
+  // State accessors, for the public API.
+  // Use peek*State internally instead
   getNodeState(key: string): FullNodeState<NS> {
     key = "" + key;
     let state = this.nodeStates.get(key);
@@ -70,6 +76,16 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
     }
     return state;
   }
+  // Return the shared default state when the item has none.
+  // For internal use only.
+  peekNodeState(key: string): FullNodeState<NS> {
+    if (this.nodeStates.size === 0) return this.defaultNodeState;
+    return this.nodeStates.get("" + key) ?? this.defaultNodeState;
+  }
+  peekEdgeState(key: string): FullEdgeState<ES> {
+    if (this.edgeStates.size === 0) return this.defaultEdgeState;
+    return this.edgeStates.get("" + key) ?? this.defaultEdgeState;
+  }
   getGraphState(): FullGraphState<GS> {
     this.flushGraphStateFlags();
     return this.graphState;
@@ -83,7 +99,7 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
   // State mutations (public API, exposed on Sigma)
   setNodeState(key: string, state: Partial<BaseNodeState> | Partial<FullNodeState<NS>>): void {
     key = "" + key;
-    const currentState = this.getNodeState(key);
+    const currentState = this.peekNodeState(key);
     if (!hasNewPartialProps(currentState as Record<string, unknown>, state as Record<string, unknown>)) return;
 
     const newState = { ...currentState, ...state };
@@ -95,7 +111,7 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
   }
   setEdgeState(key: string, state: Partial<BaseEdgeState> | Partial<FullEdgeState<ES>>): void {
     key = "" + key;
-    const currentState = this.getEdgeState(key);
+    const currentState = this.peekEdgeState(key);
     if (!hasNewPartialProps(currentState as Record<string, unknown>, state as Record<string, unknown>)) return;
 
     const newState = { ...currentState, ...state };
@@ -104,6 +120,12 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
     this.updateHoveredEdgeTracking(key, currentState, newState);
     this.graphStateFlagsDirty = true;
     this.scheduleRefresh();
+  }
+  // Sigma sets these fields itself and re-evaluates the edges, so nothing is marked dirty.
+  setParallelState(key: string, parallelIndex: number, parallelCount: number): void {
+    const state = this.peekEdgeState(key);
+    if (state.parallelIndex === parallelIndex && state.parallelCount === parallelCount) return;
+    this.edgeStates.set("" + key, { ...state, parallelIndex, parallelCount });
   }
   setGraphState(state: Partial<BaseGraphState> | Partial<FullGraphState<GS>>): void {
     if (!hasNewPartialProps(this.graphState as Record<string, unknown>, state as Record<string, unknown>)) return;
@@ -118,7 +140,7 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
     let changed = false;
     for (let key of keys) {
       key = "" + key;
-      const currentState = this.getNodeState(key);
+      const currentState = this.peekNodeState(key);
       if (!hasNewPartialProps(currentState as Record<string, unknown>, state as Record<string, unknown>)) continue;
       const newState = { ...currentState, ...state };
       this.nodeStates.set(key, newState);
@@ -135,7 +157,7 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
     let changed = false;
     for (let key of keys) {
       key = "" + key;
-      const currentState = this.getEdgeState(key);
+      const currentState = this.peekEdgeState(key);
       if (!hasNewPartialProps(currentState as Record<string, unknown>, state as Record<string, unknown>)) continue;
       const newState = { ...currentState, ...state };
       this.edgeStates.set(key, newState);
@@ -278,7 +300,7 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
     if (newState.isHovered) {
       if (this.hovered?.kind === "node" && this.hovered.key !== key) {
         const prevKey = this.hovered.key;
-        const prevState = this.getNodeState(prevKey);
+        const prevState = this.peekNodeState(prevKey);
         this.nodeStates.set(prevKey, { ...prevState, isHovered: false });
         this.dirtyNodes.add(prevKey);
       }
@@ -293,7 +315,7 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
     if (newState.isHovered) {
       if (this.hovered?.kind === "edge" && this.hovered.key !== key) {
         const prevKey = this.hovered.key;
-        const prevState = this.getEdgeState(prevKey);
+        const prevState = this.peekEdgeState(prevKey);
         this.edgeStates.set(prevKey, { ...prevState, isHovered: false });
         this.dirtyEdges.add(prevKey);
       }
