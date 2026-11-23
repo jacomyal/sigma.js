@@ -267,6 +267,9 @@ export default class Sigma<
   private nodeBaseDepth: Record<string, string> = {};
   private edgeBaseDepth: Record<string, string> = {};
 
+  // Node display data by nodeDataTexture row, for the edge pipeline
+  private nodeDataByRow: (NodeDisplayData | undefined)[] = [];
+
   private camera: Camera;
 
   constructor(graph: Graph<N, E, G>, container: HTMLElement, options: SigmaOptions<N, E, G, NS, ES, GS, P> = {}) {
@@ -1474,6 +1477,8 @@ export default class Sigma<
     }
 
     this.internals.nodeDataCache[key] = data;
+    // Allocated here, not at process time, so edges can store their extremities' rows.
+    this.nodeDataByRow[this.internals.nodeDataTexture!.allocate(key)] = data;
     this.nodeGraphCoords[key] = { x: data.x, y: data.y };
 
     setMembership(this.internals.nodesWithForcedLabels, key, hasForcedLabel(data));
@@ -1511,6 +1516,8 @@ export default class Sigma<
     delete this.nodeGraphCoords[key];
     // Remove from node program index
     delete this.nodeProgramIndex[key];
+    const row = this.internals.nodeDataTexture!.getIndex(key);
+    if (row >= 0) this.nodeDataByRow[row] = undefined;
     this.internals.nodeDataTexture!.free(key);
     this.internals.dragManager.removeNode(key);
     // Remove from state
@@ -1568,6 +1575,7 @@ export default class Sigma<
    * @param attrs The edge's attributes, when the caller already has them
    */
   private addEdge(key: string, attrs: E = this.internals.graph.getEdgeAttributes(key)): void {
+    this.allocateEdge(key, this.internals.graph.source(key), this.internals.graph.target(key));
     const edgeState = this.stateManager.peekEdgeState(key);
 
     // Evaluate styles directly into a fresh display data object
@@ -1598,6 +1606,18 @@ export default class Sigma<
     // Place the edge in its depth bucket; processEdges() re-sorts each bucket
     // by zIndex on the next render.
     this.itemBuckets.edges.set(key, data.depth);
+  }
+
+  /**
+   * Allocates the edge's slot (or returns its current one) and stores the
+   * node rows of its extremities.
+   */
+  private allocateEdge(key: string, source: string, target: string): number {
+    const edgeDataTexture = this.internals.edgeDataTexture!;
+    const nodeDataTexture = this.internals.nodeDataTexture!;
+    const slot = edgeDataTexture.allocate(key);
+    edgeDataTexture.setExtremities(slot, nodeDataTexture.getIndex(source), nodeDataTexture.getIndex(target));
+    return slot;
   }
 
   /**
@@ -1642,6 +1662,7 @@ export default class Sigma<
     this.internals.nodeDataCache = {};
     this.nodeGraphCoords = {};
     this.nodeProgramIndex = {};
+    this.nodeDataByRow = [];
     this.internals.nodeDataTexture?.clear();
     this.internals.nodesWithForcedLabels.clear();
     this.internals.nodesWithBackdrop.clear();
@@ -1720,7 +1741,6 @@ export default class Sigma<
    */
   private addNodeToProgram(node: string, position: number): void {
     const data = this.internals.nodeDataCache[node];
-    this.internals.nodeDataTexture!.allocate(node);
     this.internals.nodeDataTexture!.updateNode(
       node,
       data.x,
@@ -1744,13 +1764,13 @@ export default class Sigma<
    */
   private addEdgeToProgram(edge: string, position: number): void {
     const data = this.internals.edgeDataCache[edge];
-    const source = this.internals.graph.source(edge);
-    const target = this.internals.graph.target(edge);
-
-    const edgeTextureIndex = this.internals.edgeDataTexture!.allocate(edge);
+    const edgeDataTexture = this.internals.edgeDataTexture!;
+    const edgeTextureIndex = edgeDataTexture.getIndex(edge);
     this.edgeTextureIndexCache[edge] = edgeTextureIndex;
+    const sourceRow = edgeDataTexture.getSourceIndex(edgeTextureIndex);
+    const targetRow = edgeDataTexture.getTargetIndex(edgeTextureIndex);
 
-    const isSelfLoop = source === target;
+    const isSelfLoop = sourceRow === targetRow;
     const isParallel = !isSelfLoop && this.stateManager.peekEdgeState(edge).parallelCount > 1;
     const { pathId, headId, tailId, headLengthRatio, tailLengthRatio } = this.edgeProgram.resolveEdgeIds(
       data,
@@ -1758,23 +1778,13 @@ export default class Sigma<
       isParallel,
     );
 
-    this.internals.edgeDataTexture!.updateEdge(
-      edge,
-      this.internals.nodeDataTexture!.getIndex(source),
-      this.internals.nodeDataTexture!.getIndex(target),
-      data.size,
-      headLengthRatio,
-      tailLengthRatio,
-      pathId,
-      headId,
-      tailId,
-    );
+    edgeDataTexture.updateEdge(edgeTextureIndex, data.size, headLengthRatio, tailLengthRatio, pathId, headId, tailId);
 
     this.edgeProgram.process(
       pickingIdOf(this.pickingState, "edge", edge),
       position,
-      this.internals.nodeDataCache[source],
-      this.internals.nodeDataCache[target],
+      this.nodeDataByRow[sourceRow]!,
+      this.nodeDataByRow[targetRow]!,
       data,
       edgeTextureIndex,
     );
@@ -2946,11 +2956,10 @@ export default class Sigma<
         this.edgeProgram.invalidateBuffers();
       } else {
         // Fast path: skip edge data texture, only update vertex buffer + attribute texture
-        const source = this.internals.graph.source(edge);
-        const target = this.internals.graph.target(edge);
-        const sourceData = this.internals.nodeDataCache[source];
-        const targetData = this.internals.nodeDataCache[target];
+        const texture = this.internals.edgeDataTexture!;
         const edgeTextureIndex = this.edgeTextureIndexCache[edge];
+        const sourceData = this.nodeDataByRow[texture.getSourceIndex(edgeTextureIndex)]!;
+        const targetData = this.nodeDataByRow[texture.getTargetIndex(edgeTextureIndex)]!;
 
         this.edgeProgram.process(
           pickingIdOf(this.pickingState, "edge", edge),

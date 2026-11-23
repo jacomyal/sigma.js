@@ -43,11 +43,34 @@ export class EdgeDataTexture extends DataTexture {
   }
 
   /**
-   * Updates all data for an edge.
+   * Stores the node rows of an edge's extremities. They never change for an
+   * edge, so this runs once, when its index is allocated.
    *
-   * @param edgeKey - The edge identifier
+   * @param index - The edge's allocated texture index
    * @param sourceNodeIndex - Index of source node in node data texture
    * @param targetNodeIndex - Index of target node in node data texture
+   */
+  setExtremities(index: number, sourceNodeIndex: number, targetNodeIndex: number): void {
+    const texelBase = index * this.TEXELS_PER_ITEM * 4;
+    this.data[texelBase + 0] = sourceNodeIndex;
+    this.data[texelBase + 1] = targetNodeIndex;
+    this.markDirty(index);
+  }
+
+  /** Index of the edge's source node in the node data texture. */
+  getSourceIndex(index: number): number {
+    return this.data[index * this.TEXELS_PER_ITEM * 4];
+  }
+
+  /** Index of the edge's target node in the node data texture. */
+  getTargetIndex(index: number): number {
+    return this.data[index * this.TEXELS_PER_ITEM * 4 + 1];
+  }
+
+  /**
+   * Updates the styled data of an edge (all but its extremities).
+   *
+   * @param index - The edge's allocated texture index
    * @param thickness - Edge thickness
    * @param headLengthRatio - Head extremity length as ratio of thickness
    * @param tailLengthRatio - Tail extremity length as ratio of thickness
@@ -56,9 +79,7 @@ export class EdgeDataTexture extends DataTexture {
    * @param tailId - Tail extremity index for multi-extremity programs (default 0)
    */
   updateEdge(
-    edgeKey: string,
-    sourceNodeIndex: number,
-    targetNodeIndex: number,
+    index: number,
     thickness: number,
     headLengthRatio: number,
     tailLengthRatio: number,
@@ -66,16 +87,9 @@ export class EdgeDataTexture extends DataTexture {
     headId: number = 0,
     tailId: number = 0,
   ): void {
-    const index = this.indexMap.get(edgeKey);
-    if (index === undefined) {
-      throw new Error(`Edge "${edgeKey}" not allocated in EdgeDataTexture`);
-    }
-
     const texelBase = index * this.TEXELS_PER_ITEM * 4;
 
-    // Texel 0: sourceNodeIndex, targetNodeIndex, thickness, reserved
-    this.data[texelBase + 0] = sourceNodeIndex;
-    this.data[texelBase + 1] = targetNodeIndex;
+    // Texel 0: sourceNodeIndex, targetNodeIndex (see setExtremities), thickness, reserved
     this.data[texelBase + 2] = thickness;
     this.data[texelBase + 3] = 0; // Reserved
 
