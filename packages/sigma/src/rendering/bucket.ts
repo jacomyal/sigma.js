@@ -67,6 +67,19 @@ export class DepthBucketCollection {
   getSorted(depth: string, zIndexOf: (key: string) => number): string[] {
     const bucket = this.buckets.get(depth);
     if (!bucket || bucket.size === 0) return [];
-    return [...bucket].sort((a, b) => zIndexOf(a) - zIndexOf(b));
+    const keys = [...bucket];
+
+    let hasDistinctZIndexValues = false;
+    const firstZIndex = zIndexOf(keys[0]);
+    for (let i = 1, l = keys.length; i < l; i++) {
+      if (zIndexOf(keys[i]) !== firstZIndex) {
+        hasDistinctZIndexValues = true;
+        break;
+      }
+    }
+
+    if (hasDistinctZIndexValues) keys.sort((a, b) => zIndexOf(a) - zIndexOf(b));
+
+    return keys;
   }
 }
