@@ -2250,6 +2250,7 @@ export default class Sigma<
 
     // Installing new graph
     this.internals.graph = graph;
+    this.edgeGroups.graph = graph;
 
     // The extent frozen by autoRescale "once" belongs to the previous graph:
     this.autoRescaleFrozen = false;

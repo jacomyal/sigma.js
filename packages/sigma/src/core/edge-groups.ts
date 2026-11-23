@@ -26,7 +26,7 @@ export class EdgeGroupIndex {
   private edgeToGroupKey: Map<string, string> = new Map();
 
   constructor(
-    private graph: Graph,
+    public graph: Graph,
     // Called with the full ordered group and its size whenever the group changes.
     private onGroupChanged: (edges: string[], count: number) => void,
   ) {}
