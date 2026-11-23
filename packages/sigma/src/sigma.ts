@@ -1434,9 +1434,9 @@ export default class Sigma<
    * Add a node in the internal data structures.
    * @private
    * @param key The node's graphology ID
+   * @param attrs The node's attributes, when the caller already has them
    */
-  private addNode(key: string): void {
-    const attrs = this.internals.graph.getNodeAttributes(key);
+  private addNode(key: string, attrs: N = this.internals.graph.getNodeAttributes(key)): void {
     const nodeState = this.stateManager.getNodeState(key);
 
     // Reuse the existing cached object if available to avoid allocation pressure.
@@ -1569,9 +1569,9 @@ export default class Sigma<
    * Add an edge into the internal data structures.
    * @private
    * @param key The edge's graphology ID
+   * @param attrs The edge's attributes, when the caller already has them
    */
-  private addEdge(key: string): void {
-    const attrs = this.internals.graph.getEdgeAttributes(key);
+  private addEdge(key: string, attrs: E = this.internals.graph.getEdgeAttributes(key)): void {
     const edgeState = this.stateManager.getEdgeState(key);
 
     // Evaluate styles directly into a fresh display data object
@@ -2993,9 +2993,9 @@ export default class Sigma<
       // Re-index graph data
       this.clearEdgeIndices();
       this.clearNodeIndices();
-      this.internals.graph.forEachNode((node) => this.addNode(node));
+      this.internals.graph.forEachNode((node, attrs) => this.addNode(node, attrs));
       this.edgeGroups.rebuild();
-      this.internals.graph.forEachEdge((edge) => this.addEdge(edge));
+      this.internals.graph.forEachEdge((edge, attrs) => this.addEdge(edge, attrs));
       this.pendingProcess = "full";
     } else {
       const nodes = opts.partialGraph?.nodes || [];
