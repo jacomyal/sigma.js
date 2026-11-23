@@ -2990,6 +2990,8 @@ export default class Sigma<
       this.clearEdgeIndices();
       this.clearNodeIndices();
       this.internals.graph.forEachNode((node, attrs) => this.addNode(node, attrs));
+      // Groups only report parallel edges, so stored states may hold stale counts.
+      this.stateManager.resetParallelStates();
       this.edgeGroups.rebuild();
       this.internals.graph.forEachEdge((edge, attrs) => this.addEdge(edge, attrs));
       this.pendingProcess = "full";

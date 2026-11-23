@@ -522,4 +522,16 @@ describe("Compiled styles and shared default states", () => {
         }),
     ).toThrow(TypeError);
   });
+
+  test<SigmaTestContext>("an edge reducer mutating a default state throws", ({ container }) => {
+    expect(
+      () =>
+        new Sigma(createGraph(), container, {
+          edgeReducer: (_key, data, _attrs, state) => {
+            (state as { isHighlighted: boolean }).isHighlighted = true;
+            return data;
+          },
+        }),
+    ).toThrow(TypeError);
+  });
 });

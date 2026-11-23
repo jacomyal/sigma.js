@@ -258,8 +258,8 @@ export function bindGraphHandlers(
   activeListeners.addEdgeGraphUpdate = (payload: { key: string; source: string; target: string }): void => {
     const edge = payload.key;
     ctx.markNodesDirty([payload.source, payload.target]);
-    ctx.edgeGroups.register(edge);
-    const siblings = ctx.edgeGroups.getSiblings(edge);
+    ctx.edgeGroups.register(edge, payload.source, payload.target);
+    const siblings = ctx.edgeGroups.getSiblings(edge, payload.source, payload.target);
     ctx.refresh({ partialGraph: { edges: [edge, ...siblings] }, schedule: true });
   };
 
@@ -270,8 +270,8 @@ export function bindGraphHandlers(
   activeListeners.dropEdgeGraphUpdate = (payload: { key: string; source: string; target: string }): void => {
     const edge = payload.key;
     ctx.markNodesDirty([payload.source, payload.target]);
-    const siblings = ctx.edgeGroups.getSiblings(edge);
-    ctx.edgeGroups.unregister(edge);
+    const siblings = ctx.edgeGroups.getSiblings(edge, payload.source, payload.target);
+    ctx.edgeGroups.unregister(edge, payload.source, payload.target);
     ctx.removeEdge(edge);
     for (const sib of siblings) ctx.addEdge(sib);
     ctx.scheduleProcess();

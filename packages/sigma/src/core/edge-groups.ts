@@ -8,13 +8,12 @@
  * ones, and notifies sigma whenever a group changes so that parallelIndex/
  * parallelCount state fields stay up to date.
  *
+ * Only groups of several edges are indexed: most graphs have few or none, so
+ * an edge alone between its endpoints costs nothing.
+ *
  * @module
  */
 import Graph from "graphology-types";
-
-function groupKey(source: string, target: string): string {
-  return source < target ? `${source}\0${target}` : `${target}\0${source}`;
-}
 
 /**
  * Manages grouping and ordering of parallel edges (edges that share both
@@ -22,8 +21,8 @@ function groupKey(source: string, target: string): string {
  * order changes so that callers can update per-edge state accordingly.
  */
 export class EdgeGroupIndex {
-  private groups: Map<string, string[]> = new Map();
-  private edgeToGroupKey: Map<string, string> = new Map();
+  // Groups of several edges, by smaller endpoint key, then larger endpoint key.
+  private groups: Map<string, Map<string, string[]>> = new Map();
 
   constructor(
     public graph: Graph,
@@ -31,13 +30,25 @@ export class EdgeGroupIndex {
     private onGroupChanged: (edges: string[], count: number) => void,
   ) {}
 
-  private getGroupKey(edge: string): string {
-    return groupKey(this.graph.source(edge), this.graph.target(edge));
+  private getGroup(source: string, target: string): string[] | undefined {
+    return this.groups.get(source < target ? source : target)?.get(source < target ? target : source);
   }
 
-  // Canonical-source edges sort before reverse-direction ones.
-  private sortGroup(group: string[], groupKey: string): void {
-    const canonicalSource = groupKey.split("\0")[0];
+  private setGroup(source: string, target: string, group: string[] | null): void {
+    const lo = source < target ? source : target;
+    const hi = source < target ? target : source;
+    let byHi = this.groups.get(lo);
+    if (group) {
+      if (!byHi) this.groups.set(lo, (byHi = new Map()));
+      byHi.set(hi, group);
+    } else if (byHi) {
+      byHi.delete(hi);
+      if (byHi.size === 0) this.groups.delete(lo);
+    }
+  }
+
+  // Edges leaving the smaller endpoint sort before reverse-direction ones.
+  private sortGroup(group: string[], canonicalSource: string): void {
     group.sort((a, b) => {
       const aForward = this.graph.source(a) === canonicalSource || !this.graph.isDirected(a) ? 0 : 1;
       const bForward = this.graph.source(b) === canonicalSource || !this.graph.isDirected(b) ? 0 : 1;
@@ -45,70 +56,60 @@ export class EdgeGroupIndex {
     });
   }
 
-  register(edge: string): void {
-    const groupKey = this.getGroupKey(edge);
-    let group = this.groups.get(groupKey);
-    if (!group) {
-      group = [];
-      this.groups.set(groupKey, group);
-    }
+  register(edge: string, source: string, target: string): void {
+    // An unindexed pair holds at most one other edge, found in the graph.
+    const group = this.getGroup(source, target) ?? this.graph.edges(source, target).filter((e) => e !== edge);
     if (!group.includes(edge)) group.push(edge);
-    this.edgeToGroupKey.set(edge, groupKey);
-    if (group.length > 1) this.sortGroup(group, groupKey);
+    // A lone edge keeps its default state, as in rebuild.
+    if (group.length < 2) return;
+    this.sortGroup(group, source < target ? source : target);
+    this.setGroup(source, target, group);
     this.onGroupChanged(group, group.length);
   }
 
-  unregister(edge: string): void {
-    const groupKey = this.edgeToGroupKey.get(edge);
-    if (!groupKey) return;
-
-    this.edgeToGroupKey.delete(edge);
-    const group = this.groups.get(groupKey);
+  // Takes the endpoints because the edge is already gone from the graph.
+  unregister(edge: string, source: string, target: string): void {
+    const group = this.getGroup(source, target);
     if (!group) return;
 
     const idx = group.indexOf(edge);
-    if (idx !== -1) group.splice(idx, 1);
+    if (idx === -1) return;
+    group.splice(idx, 1);
 
-    if (group.length === 0) {
-      this.groups.delete(groupKey);
-    } else {
-      this.onGroupChanged(group, group.length);
-    }
+    if (group.length < 2) this.setGroup(source, target, null);
+    if (group.length > 0) this.onGroupChanged(group, group.length);
   }
 
-  getGroup(edge: string): string[] {
-    const groupKey = this.edgeToGroupKey.get(edge);
-    if (!groupKey) return [];
-    return this.groups.get(groupKey) ?? [];
+  getSiblings(edge: string, source: string, target: string): string[] {
+    return (this.getGroup(source, target) ?? []).filter((e) => e !== edge);
   }
 
-  getSiblings(edge: string): string[] {
-    return this.getGroup(edge).filter((e) => e !== edge);
-  }
-
+  /**
+   * Regroups all edges. Only groups of several edges are reported: single
+   * edges keep their default state, and register/unregister keep it current.
+   */
   rebuild(): void {
     this.groups.clear();
-    this.edgeToGroupKey.clear();
 
     this.graph.forEachEdge((edge, _attributes, source, target) => {
-      const key = groupKey(source, target);
-      let group = this.groups.get(key);
-      if (!group) {
-        group = [];
-        this.groups.set(key, group);
-      }
-      group.push(edge);
-      this.edgeToGroupKey.set(edge, key);
+      const group = this.getGroup(source, target);
+      if (group) group.push(edge);
+      else this.setGroup(source, target, [edge]);
     });
 
-    for (const [key, group] of this.groups) {
-      if (group.length > 1) this.sortGroup(group, key);
-      this.onGroupChanged(group, group.length);
+    for (const [lo, byHi] of this.groups) {
+      for (const [hi, group] of byHi) {
+        if (group.length < 2) {
+          this.setGroup(lo, hi, null);
+          continue;
+        }
+        this.sortGroup(group, lo);
+        this.onGroupChanged(group, group.length);
+      }
     }
   }
 
   clear(): void {
     this.groups.clear();
-    this.edgeToGroupKey.clear();
   }
 }

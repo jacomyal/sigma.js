@@ -537,4 +537,21 @@ describe("setGraph with parallel edges", () => {
 
     expect(sigma.getEdgeState("p1").parallelCount).toBe(2);
   });
+
+  test("resets parallelCount of an edge left alone in the new graph", () => {
+    const first = new MultiGraph();
+    first.addNode("a", { x: 0, y: 0 });
+    first.addNode("b", { x: 1, y: 1 });
+    first.addEdgeWithKey("p1", "a", "b");
+    first.addEdgeWithKey("p2", "a", "b");
+    const sigma = mount(first);
+
+    const next = new MultiGraph();
+    next.addNode("a", { x: 0, y: 0 });
+    next.addNode("b", { x: 1, y: 1 });
+    next.addEdgeWithKey("p1", "a", "b");
+    sigma.setGraph(next);
+
+    expect(sigma["stateManager"].peekEdgeState("p1").parallelCount).toBe(1);
+  });
 });

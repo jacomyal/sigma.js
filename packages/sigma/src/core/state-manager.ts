@@ -199,6 +199,9 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
   pruneEdges(keep: (key: string) => boolean): void {
     for (const key of this.edgeStates.keys()) if (!keep(key)) this.removeEdge(key);
   }
+  resetParallelStates(): void {
+    for (const key of this.edgeStates.keys()) this.setParallelState(key, 0, 1);
+  }
 
   clearNodes(): void {
     this.nodeStates.clear();
