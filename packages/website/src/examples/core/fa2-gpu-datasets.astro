@@ -62,7 +62,6 @@
 <script>
   import { ForceAtlas2GPULayout } from "@sigma/layout-fa2-gpu";
   import Graph from "graphology";
-  import forceAtlas2 from "graphology-layout-forceatlas2";
   import random from "graphology-layout/random";
   import seedrandom from "seedrandom";
   import Sigma, { DEFAULT_STYLES } from "sigma";
@@ -225,14 +224,13 @@
     },
   });
 
-  const inferred = forceAtlas2.inferSettings(graph);
   layout = new ForceAtlas2GPULayout(renderer, {
     quadTreeTheta: 0.5,
     iterationsPerFrame: iterationsPerFrame === "auto" ? "auto" : Number(iterationsPerFrame),
-    gravity: inferred.gravity ?? 1,
-    scalingRatio: inferred.scalingRatio ?? 1,
-    slowDown: inferred.slowDown ?? 1,
-    strongGravityMode: inferred.strongGravityMode ?? false,
+    gravity: 0.05,
+    scalingRatio: 1,
+    slowDown: 3,
+    strongGravityMode: graph.order < 1e5,
     backportInterval: Infinity,
   });
 
