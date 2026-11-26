@@ -1,6 +1,6 @@
 {
   "name": "@sigma/root",
-  "description": "A JavaScript library aimed at visualizing graphs of thousands of nodes and edges.",
+  "description": "A JavaScript library aimed at visualizing graphs of hundreds of thousands of nodes and edges.",
   "homepage": "https://www.sigmajs.org",
   "bugs": "http://github.com/jacomyal/sigma.js/issues",
   "workspaces": [

@@ -9,8 +9,8 @@
 
 ---
 
-[Sigma.js](https://www.sigmajs.org) is an open-source JavaScript library aimed at visualizing graphs of thousands of
-nodes and edges using WebGL, and built on top of [graphology](https://graphology.github.io/).
+[Sigma.js](https://www.sigmajs.org) is an open-source JavaScript library aimed at visualizing graphs of hundreds of
+thousands of nodes and edges using WebGL, and built on top of [graphology](https://graphology.github.io/).
 
 ## Usage
 
