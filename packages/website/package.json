@@ -2,7 +2,7 @@
   "name": "@sigma/website",
   "private": true,
   "scripts": {
-    "fetch-datasets": "node scripts/fetch-datasets.mjs",
+    "fetch-datasets": "node scripts/fetch-datasets.mjs && node scripts/prepare-comparison-data.mjs",
     "prestart": "npm run fetch-datasets",
     "start": "astro dev",
     "prebuild": "npm run fetch-datasets",

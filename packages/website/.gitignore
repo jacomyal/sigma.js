@@ -3,5 +3,5 @@ dist/
 .astro/
 src/content/docs/api/
 
-# SNAP datasets, downloaded by scripts/fetch-datasets.mjs
-public/data/*.txt.gz
+# SNAP datasets and comparison files, built by npm run fetch-datasets
+public/data/*.gz

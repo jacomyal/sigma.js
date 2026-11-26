@@ -27,6 +27,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # SNAP downloads and comparison files take minutes to build
+      - name: Cache datasets
+        uses: actions/cache@v4
+        with:
+          path: packages/website/public/data/*.gz
+          key: datasets-${{ hashFiles('packages/website/scripts/datasets.mjs', 'packages/website/scripts/prepare-comparison-data.mjs') }}
+
       - name: Build website
         run: npm run website:build
         env:

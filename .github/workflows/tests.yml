@@ -53,6 +53,17 @@ jobs:
       - name: Run type tests
         run: npm run test:type -- --reporter=default --reporter=github-actions
 
+      # Same cache as in the Website workflow
+      - name: Cache datasets
+        uses: actions/cache@v4
+        with:
+          path: packages/website/public/data/*.gz
+          key: datasets-${{ hashFiles('packages/website/scripts/datasets.mjs', 'packages/website/scripts/prepare-comparison-data.mjs') }}
+
+      # Before the e2e tests, as they only give the website 2 minutes to start
+      - name: Prepare datasets
+        run: npm run fetch-datasets --workspace=@sigma/website
+
       - name: Run E2E tests
         run: npm run test:e2e
 
