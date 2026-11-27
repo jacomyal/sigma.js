@@ -244,6 +244,9 @@ export interface StyleAnalysis {
   // null when x/y are set via functions, conditionals, or not set at all.
   xAttribute: string | null;
   yAttribute: string | null;
+  // True when x/y only come from direct bindings to xAttribute/yAttribute, so
+  // that changing these attributes only moves nodes. Only used for nodes.
+  positionsFromAttributes: boolean;
 }
 
 /**
@@ -287,14 +290,17 @@ function worstDependency(a: StyleDependency, b: StyleDependency): StyleDependenc
 export function analyzeStyleDeclaration(
   styleDeclaration: Record<string, unknown> | Record<string, unknown>[] | undefined,
 ): StyleAnalysis {
-  if (!styleDeclaration) return { dependency: "static", xAttribute: null, yAttribute: null };
-
-  const rules = Array.isArray(styleDeclaration) ? styleDeclaration : [styleDeclaration];
+  const rules = !styleDeclaration ? [] : Array.isArray(styleDeclaration) ? styleDeclaration : [styleDeclaration];
   let dependency: StyleDependency = "static";
   let xAttribute: string | null = null;
   let yAttribute: string | null = null;
+  let positionsFromAttributes = true;
+  const setsPosition = (block: unknown) => !!block && typeof block === "object" && ("x" in block || "y" in block);
 
   for (const rule of rules) {
+    if ("cases" in rule && Object.values(rule.cases as object).some(setsPosition)) positionsFromAttributes = false;
+    if ("then" in rule && (setsPosition(rule.then) || setsPosition(rule.else))) positionsFromAttributes = false;
+
     // matchData/cases — depends on graph attributes only: classify branch values, predicate is "static"
     if ("matchData" in rule && "cases" in rule) {
       const cases = rule.cases as Record<string, Record<string, unknown>>;
@@ -357,14 +363,24 @@ export function analyzeStyleDeclaration(
         // Extract position attribute names from direct bindings
         if ((key === "x" || key === "y") && isAttributeBinding(value)) {
           const attr = (value as DirectAttributeBinding<number>).attribute;
+          const previous: string | null = key === "x" ? xAttribute : yAttribute;
+          if (isNumericalBinding(value) || isCategoricalBinding(value) || (previous && previous !== attr))
+            positionsFromAttributes = false;
           if (key === "x" && !xAttribute) xAttribute = attr;
           if (key === "y" && !yAttribute) yAttribute = attr;
+        } else if (key === "x" || key === "y") {
+          positionsFromAttributes = false;
         }
       }
     }
   }
 
-  return { dependency, xAttribute, yAttribute };
+  return {
+    dependency,
+    xAttribute,
+    yAttribute,
+    positionsFromAttributes: positionsFromAttributes && !!xAttribute && !!yAttribute,
+  };
 }
 
 /**

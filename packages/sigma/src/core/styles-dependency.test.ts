@@ -171,6 +171,43 @@ describe("analyzeStyleDeclaration", () => {
     });
   });
 
+  describe("positionsFromAttributes", () => {
+    const fromAttributes = (styles: Parameters<typeof analyzeStyleDeclaration>[0]) =>
+      analyzeStyleDeclaration(styles).positionsFromAttributes;
+
+    test("is true for direct bindings on x and y", () => {
+      expect(fromAttributes([{ x: { attribute: "x" }, y: { attribute: "y" } }, { color: "#f00" }])).toBe(true);
+    });
+
+    test("is false without styles or without bindings on both x and y", () => {
+      expect(fromAttributes(undefined)).toBe(false);
+      expect(fromAttributes({ x: { attribute: "x" } })).toBe(false);
+    });
+
+    test("is false when x or y is mapped, computed or conditional", () => {
+      expect(fromAttributes({ x: { attribute: "x", min: 0, max: 1 }, y: { attribute: "y" } })).toBe(false);
+      expect(fromAttributes({ x: () => 0, y: { attribute: "y" } })).toBe(false);
+      expect(
+        fromAttributes([
+          { x: { attribute: "x" }, y: { attribute: "y" } },
+          { whenState: "isDragged", then: { x: { attribute: "dragX" } } },
+        ]),
+      ).toBe(false);
+      expect(
+        fromAttributes([
+          { x: { attribute: "x" }, y: { attribute: "y" } },
+          { matchData: "type", cases: { a: { y: { attribute: "otherY" } } } },
+        ]),
+      ).toBe(false);
+    });
+
+    test("is false when two rules bind x to different attributes", () => {
+      expect(fromAttributes([{ x: { attribute: "x" }, y: { attribute: "y" } }, { x: { attribute: "lng" } }])).toBe(
+        false,
+      );
+    });
+  });
+
   describe("position attribute extraction", () => {
     test("returns null for undefined declaration", () => {
       const { xAttribute, yAttribute } = analyzeStyleDeclaration(undefined);

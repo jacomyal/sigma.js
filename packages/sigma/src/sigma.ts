@@ -259,7 +259,7 @@ export default class Sigma<
   private checkEdgesEventsFrame: number | null = null;
 
   // Pre-computed style metadata (dependency level, position attribute names)
-  private edgeStyleAnalysis: StyleAnalysis = { dependency: "static", xAttribute: null, yAttribute: null };
+  private edgeStyleAnalysis: StyleAnalysis = analyzeStyleDeclaration(undefined);
 
   // Programs (single program per item kind)
   private nodeProgram!: NodeProgram<N, E, G>;
@@ -699,6 +699,7 @@ export default class Sigma<
         clearEdgeIndices: this.clearEdgeIndices.bind(this),
         clearNodeIndices: this.clearNodeIndices.bind(this),
         refresh: this.refresh.bind(this),
+        moveNodes: this.moveNodes.bind(this),
         scheduleProcess: () => {
           this.pendingProcess = "full";
           this.scheduleRender();
@@ -1540,6 +1541,33 @@ export default class Sigma<
     // Re-apply normalization on the node
     const data = this.internals.nodeDataCache[key];
     this.normalizationFunction.applyTo(data);
+  }
+
+  /**
+   * Updates node positions without evaluating styles, when the given updated
+   * attributes are only the ones positions come straight from. Returns false
+   * when styles must be evaluated instead.
+   */
+  private moveNodes(nodes: string[], attributes: string[]): boolean {
+    const { dependency, xAttribute, yAttribute, positionsFromAttributes } = this.internals.nodeStyleAnalysis;
+    // Functions (and reducers) could read positions for other properties:
+    if (!positionsFromAttributes || dependency === "graph-state") return false;
+    if (!attributes.every((attribute) => attribute === xAttribute || attribute === yAttribute)) return false;
+
+    const graph = this.internals.graph;
+    for (let i = 0, l = nodes.length; i < l; i++) {
+      const node = "" + nodes[i];
+      const attrs = graph.getNodeAttributes(node);
+      const x = attrs[xAttribute!];
+      const y = attrs[yAttribute!];
+      // Missing positions take the styles' fallbacks:
+      if (typeof x === "number" && typeof y === "number") this.nodeGraphCoords[node] = { x, y };
+      else this.updateNode(node);
+    }
+
+    if (this.pendingProcess === "none") this.pendingProcess = "nodes";
+    this.scheduleRender();
+    return true;
   }
 
   /**

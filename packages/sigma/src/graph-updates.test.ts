@@ -695,3 +695,61 @@ describe("setGraph with parallel edges", () => {
     expect(sigma["stateManager"].peekEdgeState("p1").parallelCount).toBe(1);
   });
 });
+
+describe("Position-only updates", () => {
+  test("moving nodes still evaluates styles when positions are computed", async () => {
+    const graph = createTestGraph();
+    const sigma = mount(graph, {
+      styles: { nodes: [DEFAULT_STYLES.nodes, { x: (attributes) => attributes.x as number }] },
+    });
+    await nextFrame();
+
+    const addNode = vi.spyOn(sigma as unknown as { addNode: () => void }, "addNode");
+    graph.updateEachNodeAttributes((_, attributes) => ({ ...attributes, x: attributes.x * 2 }), {
+      attributes: ["x"],
+    });
+    await nextFrame();
+
+    expect(addNode).toHaveBeenCalled();
+    for (const node of graph.nodes()) expectPickableAtPosition(sigma, node);
+  });
+
+  test("updating positions and other attributes still evaluates styles", async () => {
+    const graph = createTestGraph();
+    const sigma = mount(graph);
+    await nextFrame();
+
+    const addNode = vi.spyOn(sigma as unknown as { addNode: () => void }, "addNode");
+    graph.updateEachNodeAttributes((_, attributes) => ({ ...attributes, x: attributes.x * 2, color: "#ff0000" }), {
+      attributes: ["x", "color"],
+    });
+    await nextFrame();
+
+    expect(addNode).toHaveBeenCalled();
+    for (const node of graph.nodes()) {
+      expect(sigma.getNodeDisplayData(node)?.color).toBe("#ff0000");
+      expectPickableAtPosition(sigma, node);
+    }
+  });
+
+  test("moving every node does not re-evaluate node styles", async () => {
+    const graph = createTestGraph();
+    const sigma = mount(graph);
+    await nextFrame();
+
+    const addNode = vi.spyOn(sigma as unknown as { addNode: () => void }, "addNode");
+    graph.updateEachNodeAttributes((_, attributes) => ({ ...attributes, x: attributes.x * 2, y: attributes.y + 50 }), {
+      attributes: ["x", "y"],
+    });
+    await nextFrame();
+
+    expect(addNode).not.toHaveBeenCalled();
+    for (const node of graph.nodes()) {
+      expectPickableAtPosition(sigma, node);
+      const expected = sigma.graphToViewport(graph.getNodeAttributes(node) as Coordinates);
+      const actual = sigma.framedGraphToViewport(sigma.getNodeDisplayData(node)!);
+      expect(actual.x).toBeCloseTo(expected.x);
+      expect(actual.y).toBeCloseTo(expected.y);
+    }
+  });
+});

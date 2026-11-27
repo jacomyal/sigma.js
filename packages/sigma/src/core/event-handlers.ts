@@ -222,6 +222,7 @@ export function bindGraphHandlers(
     clearEdgeIndices(): void;
     clearNodeIndices(): void;
     refresh(opts?: RefreshOpts): void;
+    moveNodes(nodes: string[], attributes: string[]): boolean;
     scheduleProcess(): void;
     markNodesDirty(nodes: string[]): void;
   },
@@ -232,6 +233,7 @@ export function bindGraphHandlers(
 
   activeListeners.eachNodeAttributesUpdatedGraphUpdate = (e: { hints?: { attributes?: string[] } }) => {
     const updatedFields = e.hints?.attributes;
+    if (updatedFields && ctx.moveNodes(graph.nodes(), updatedFields)) return;
     const layoutChanged = !updatedFields || updatedFields.some((f) => LAYOUT_IMPACTING_FIELDS.has(f));
     ctx.refresh({ partialGraph: { nodes: graph.nodes() }, skipIndexation: !layoutChanged, schedule: true });
   };
