@@ -12,7 +12,7 @@ export function getNodesInViewport(sigma: Sigma): string[] {
   return graph.filterNodes((_, attributes) => {
     const data = attributes as NodeDisplayData;
     const { x, y } = sigma.graphToViewport(data);
-    const size = sigma.scaleSize(data.size);
+    const size = Math.max(sigma.scaleSize(data.size), sigma.getSetting("minNodeSize"));
     return x + size >= 0 && x - size <= width && y + size >= 0 && y - size <= height;
   });
 }
