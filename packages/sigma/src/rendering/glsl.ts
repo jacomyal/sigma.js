@@ -151,12 +151,18 @@ export const NODE_DATA_TEXELS_PER_NODE = 2;
  * Reads a node's geometry texel `(x, y, size, shapeId)` from the node-data
  * texture by node index. Shared by every node-data consumer so the two-texel
  * stride lives in exactly one place.
+ *
+ * The size is floored to `u_minNodeSize` (the `minNodeSize` setting, in node
+ * size units: pixels * sizeRatio), so every consumer sees the same size.
  */
 export const GLSL_READ_NODE_DATA = /*glsl*/ `
+uniform float u_minNodeSize;
 vec4 readNodeData(sampler2D nodeDataTexture, int nodeDataTextureWidth, int nodeIndex) {
   int t = nodeIndex * ${NODE_DATA_TEXELS_PER_NODE};
   ivec2 coord = ivec2(t % nodeDataTextureWidth, t / nodeDataTextureWidth);
-  return texelFetch(nodeDataTexture, coord, 0);
+  vec4 data = texelFetch(nodeDataTexture, coord, 0);
+  data.z = max(data.z, u_minNodeSize);
+  return data;
 }
 `;
 

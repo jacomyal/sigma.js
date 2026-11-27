@@ -190,6 +190,7 @@ export class NodeLabelFramePass {
       "u_cameraAngle",
       "u_nodeDataTexture",
       "u_nodeDataTextureWidth",
+      "u_minNodeSize",
       "u_frameTextureWidth",
       "u_frameTextureHeight",
       "u_layerAttributeTexture",
@@ -246,6 +247,7 @@ export class NodeLabelFramePass {
     gl.uniform1f(u.u_cameraAngle, params.cameraAngle);
     gl.uniform1i(u.u_nodeDataTexture, params.nodeDataTextureUnit);
     gl.uniform1i(u.u_nodeDataTextureWidth, params.nodeDataTextureWidth);
+    gl.uniform1f(u.u_minNodeSize, params.minNodeSize * params.sizeRatio);
     gl.uniform1f(u.u_frameTextureWidth, frameTexture.getTextureWidth());
     gl.uniform1f(u.u_frameTextureHeight, frameTexture.getTextureHeight());
 

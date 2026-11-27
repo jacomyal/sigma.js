@@ -96,6 +96,7 @@ export class EdgeFramePass {
       "u_minEdgeThickness",
       "u_nodeDataTexture",
       "u_nodeDataTextureWidth",
+      "u_minNodeSize",
       "u_edgeDataTexture",
       "u_edgeDataTextureWidth",
       "u_edgeAttributeTexture",
@@ -143,6 +144,7 @@ export class EdgeFramePass {
     if (u.u_minEdgeThickness) gl.uniform1f(u.u_minEdgeThickness, params.minEdgeThickness);
     if (u.u_nodeDataTexture) gl.uniform1i(u.u_nodeDataTexture, params.nodeDataTextureUnit);
     if (u.u_nodeDataTextureWidth) gl.uniform1i(u.u_nodeDataTextureWidth, params.nodeDataTextureWidth);
+    if (u.u_minNodeSize) gl.uniform1f(u.u_minNodeSize, params.minNodeSize * params.sizeRatio);
     if (u.u_edgeDataTexture) gl.uniform1i(u.u_edgeDataTexture, params.edgeDataTextureUnit);
     if (u.u_edgeDataTextureWidth) gl.uniform1i(u.u_edgeDataTextureWidth, params.edgeDataTextureWidth);
     if (u.u_frameTextureWidth) gl.uniform1f(u.u_frameTextureWidth, frameTexture.getTextureWidth());

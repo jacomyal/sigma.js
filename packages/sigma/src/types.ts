@@ -224,6 +224,7 @@ export interface RenderParams {
   invMatrix: Float32Array;
   downSizingRatio: number;
   minEdgeThickness: number;
+  minNodeSize: number;
   antiAliasingFeather: number;
   nodePickingPadding: number;
   edgePickingPadding: number;

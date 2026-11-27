@@ -351,6 +351,7 @@ export function createEdgeLabelBackgroundProgram<
         "u_resolution",
         "u_nodeDataTexture",
         "u_nodeDataTextureWidth",
+        "u_minNodeSize",
         "u_edgeDataTexture",
         "u_edgeDataTextureWidth",
         "u_edgeFrameTexture",
@@ -421,6 +422,8 @@ export function createEdgeLabelBackgroundProgram<
         gl.uniform1i(uniformLocations.u_nodeDataTexture, params.nodeDataTextureUnit);
       if (uniformLocations.u_nodeDataTextureWidth !== undefined)
         gl.uniform1i(uniformLocations.u_nodeDataTextureWidth, params.nodeDataTextureWidth);
+      if (uniformLocations.u_minNodeSize !== undefined)
+        gl.uniform1f(uniformLocations.u_minNodeSize, params.minNodeSize * params.sizeRatio);
       if (uniformLocations.u_edgeDataTexture !== undefined)
         gl.uniform1i(uniformLocations.u_edgeDataTexture, params.edgeDataTextureUnit);
       if (uniformLocations.u_edgeDataTextureWidth !== undefined)

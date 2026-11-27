@@ -170,6 +170,7 @@ export function createBackdropProgram<
       // Shared node-data + frame textures (position/size/shapeId + edge distance)
       gl.uniform1i(uniformLocations.u_nodeDataTexture, params.nodeDataTextureUnit);
       gl.uniform1i(uniformLocations.u_nodeDataTextureWidth, params.nodeDataTextureWidth);
+      gl.uniform1f(uniformLocations.u_minNodeSize, params.minNodeSize * params.sizeRatio);
       gl.uniform1i(uniformLocations.u_nodeFrameTexture, params.nodeFrameTextureUnit);
       gl.uniform1i(uniformLocations.u_nodeFrameTextureWidth, params.nodeFrameTextureWidth);
 

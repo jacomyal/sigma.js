@@ -737,6 +737,7 @@ export function collectEdgeLabelUniforms(
     "u_sdfBuffer",
     "u_nodeDataTexture",
     "u_nodeDataTextureWidth",
+    "u_minNodeSize",
     "u_edgeDataTexture",
     "u_edgeDataTextureWidth",
     "u_edgeFrameTexture",

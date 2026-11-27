@@ -461,6 +461,7 @@ export function collectUniforms(shapes: SDFShape[], layers: FragmentLayer[]): st
   uniformNames.add("u_pickingPadding");
   uniformNames.add("u_nodeDataTexture");
   uniformNames.add("u_nodeDataTextureWidth");
+  uniformNames.add("u_minNodeSize");
 
   // Layer attribute texture uniforms
   uniformNames.add("u_layerAttributeTexture");

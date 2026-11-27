@@ -56,6 +56,7 @@ function collectUniformsMulti(paths: EdgePath[], extremities: EdgeExtremity[], l
     "u_pickingPadding",
     "u_nodeDataTexture",
     "u_nodeDataTextureWidth",
+    "u_minNodeSize",
     "u_edgeDataTexture",
     "u_edgeDataTextureWidth",
     "u_edgeFrameTexture",

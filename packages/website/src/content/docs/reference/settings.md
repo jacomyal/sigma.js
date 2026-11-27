@@ -37,6 +37,7 @@ renderer.setSettings({ hideEdgesOnMove: true });
 | `edgeLabelEvents`        | see below | `false`        | Enable edge label events.                                             |
 | `stagePadding`           | `number`  | `30`           | Padding around the graph in pixels                                    |
 | `minEdgeThickness`       | `number`  | `1.7`          | Minimum edge thickness in pixels                                      |
+| `minNodeSize`            | `number`  | `0`            | Minimum node radius in pixels                                         |
 | `antiAliasingFeather`    | `number`  | `1`            | Anti-aliasing feather amount for WebGL rendering                      |
 | `antialiasEdges`         | `boolean` | `true`         | Anti-alias edges. Disabling it is much faster on large graphs         |
 | `antialiasNodes`         | `boolean` | `true`         | Anti-alias nodes                                                      |

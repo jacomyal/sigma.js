@@ -572,6 +572,9 @@ export function createEdgeLabelProgram<
       if (uniformLocations.u_nodeDataTextureWidth !== undefined) {
         gl.uniform1i(uniformLocations.u_nodeDataTextureWidth, params.nodeDataTextureWidth);
       }
+      if (uniformLocations.u_minNodeSize !== undefined) {
+        gl.uniform1f(uniformLocations.u_minNodeSize, params.minNodeSize * params.sizeRatio);
+      }
 
       // Bind edge data texture (already bound by sigma.ts to the designated unit)
       if (uniformLocations.u_edgeDataTexture !== undefined) {

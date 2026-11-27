@@ -771,6 +771,7 @@ export default class Sigma<
           stagePadding: this.getStagePadding(),
           zoomToSizeRatioFunction: settings.zoomToSizeRatioFunction,
           itemSizesReference: settings.itemSizesReference,
+          minNodeSize: settings.minNodeSize,
           fitLabels: autoRescaleContent === "labels",
           nodeLabelBox: (data, radius) => this.labelRenderer.nodeLabelBox(data, radius),
         });
@@ -1881,6 +1882,7 @@ export default class Sigma<
       correctionRatio: this.correctionRatio,
       downSizingRatio: this.internals.settings.pickingDownSizingRatio,
       minEdgeThickness: this.internals.settings.minEdgeThickness,
+      minNodeSize: this.internals.settings.minNodeSize,
       antiAliasingFeather: this.internals.settings.antiAliasingFeather,
       nodePickingPadding: this.internals.settings.nodePickingPadding,
       edgePickingPadding: this.internals.settings.edgePickingPadding,

@@ -267,7 +267,7 @@ export class LabelRenderer<
       if (data.x < graphMinX || data.x > graphMaxX || data.y < graphMinY || data.y > graphMaxY) continue;
 
       const { x, y } = this.internals.framedGraphToViewport(data);
-      const size = this.internals.scaleSize(data.size);
+      const size = Math.max(this.internals.scaleSize(data.size), settings.minNodeSize);
 
       if (!hasForcedLabel(data) && size < settings.labelRenderedSizeThreshold) continue;
 

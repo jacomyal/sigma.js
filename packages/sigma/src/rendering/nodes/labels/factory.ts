@@ -469,6 +469,9 @@ export function createLabelProgram<
       if (uniformLocations.u_nodeDataTextureWidth !== undefined) {
         gl.uniform1i(uniformLocations.u_nodeDataTextureWidth, params.nodeDataTextureWidth);
       }
+      if (uniformLocations.u_minNodeSize !== undefined) {
+        gl.uniform1f(uniformLocations.u_minNodeSize, params.minNodeSize * params.sizeRatio);
+      }
 
       // Shared frame texture (normalized edge distances written by the frame-pass)
       gl.uniform1i(uniformLocations.u_nodeFrameTexture, params.nodeFrameTextureUnit);

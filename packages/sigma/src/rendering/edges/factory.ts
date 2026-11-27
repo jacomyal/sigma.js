@@ -395,6 +395,9 @@ export function createEdgeProgram<
       if (uniformLocations.u_nodeDataTextureWidth) {
         gl.uniform1i(uniformLocations.u_nodeDataTextureWidth, params.nodeDataTextureWidth);
       }
+      if (uniformLocations.u_minNodeSize) {
+        gl.uniform1f(uniformLocations.u_minNodeSize, params.minNodeSize * params.sizeRatio);
+      }
       if (uniformLocations.u_edgeDataTexture) {
         gl.uniform1i(uniformLocations.u_edgeDataTexture, params.edgeDataTextureUnit);
       }

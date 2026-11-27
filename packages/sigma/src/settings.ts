@@ -32,6 +32,7 @@ export interface Settings {
   labelPickingPadding: number;
   stagePadding: number;
   minEdgeThickness: number;
+  minNodeSize: number;
   antiAliasingFeather: number;
   antialiasEdges: boolean;
   antialiasNodes: boolean;
@@ -108,6 +109,7 @@ export const DEFAULT_SETTINGS: Settings = {
   labelPickingPadding: 10,
   stagePadding: 30,
   minEdgeThickness: 1.7,
+  minNodeSize: 0,
   antiAliasingFeather: 1,
   antialiasEdges: true,
   antialiasNodes: true,

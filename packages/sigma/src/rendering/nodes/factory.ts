@@ -365,6 +365,9 @@ export function createNodeProgram<
       if (uniformLocations.u_nodeDataTextureWidth) {
         gl.uniform1i(uniformLocations.u_nodeDataTextureWidth, params.nodeDataTextureWidth);
       }
+      if (uniformLocations.u_minNodeSize) {
+        gl.uniform1f(uniformLocations.u_minNodeSize, params.minNodeSize * params.sizeRatio);
+      }
 
       // Bind and set layer attribute texture uniforms
       if (uniformLocations.u_layerAttributeTexture) {

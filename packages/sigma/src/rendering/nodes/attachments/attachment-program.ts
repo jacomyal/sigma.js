@@ -290,6 +290,7 @@ export function createAttachmentProgram<
           "u_zoomLabelSizeRatio",
           "u_nodeDataTexture",
           "u_nodeDataTextureWidth",
+          "u_minNodeSize",
           "u_nodeFrameTexture",
           "u_nodeFrameTextureWidth",
           "u_atlasTexture",
@@ -345,6 +346,7 @@ export function createAttachmentProgram<
       gl.uniform1f(uniformLocations.u_zoomLabelSizeRatio, 1 / zoomToLabelSizeRatioFunction(params.zoomRatio));
       gl.uniform1i(uniformLocations.u_nodeDataTexture, params.nodeDataTextureUnit);
       gl.uniform1i(uniformLocations.u_nodeDataTextureWidth, params.nodeDataTextureWidth);
+      gl.uniform1f(uniformLocations.u_minNodeSize, params.minNodeSize * params.sizeRatio);
       gl.uniform1i(uniformLocations.u_nodeFrameTexture, params.nodeFrameTextureUnit);
       gl.uniform1i(uniformLocations.u_nodeFrameTextureWidth, params.nodeFrameTextureWidth);
       gl.uniform1i(uniformLocations.u_atlasTexture, ATTACHMENT_TEXTURE_UNIT);

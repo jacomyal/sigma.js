@@ -43,6 +43,7 @@ function makeInput(
   opts: {
     size?: number;
     itemSizesReference?: "screen" | "positions";
+    minNodeSize?: number;
     fitLabels?: boolean;
     nodeLabelBox?: (data: { size: number }, radius: number) => NodeContentBox | null;
     extent?: { x: Extent; y: Extent };
@@ -60,6 +61,7 @@ function makeInput(
     // Identity zoom so a "screen" radius equals `size` px exactly:
     zoomToSizeRatioFunction: (_: number) => 1,
     itemSizesReference: opts.itemSizesReference ?? "screen",
+    minNodeSize: opts.minNodeSize ?? 0,
     fitLabels: opts.fitLabels ?? false,
     nodeLabelBox: opts.nodeLabelBox ?? (() => null),
   };
@@ -162,5 +164,12 @@ describe("computeFittedExtent", () => {
     expect(out.x[1]).toBeCloseTo(12);
     expect(out.y[0]).toBeCloseTo(-2);
     expect(out.y[1]).toBeCloseTo(12);
+  });
+
+  test("floors node radii to minNodeSize", () => {
+    const coords = { a: { x: 0, y: 0 }, b: { x: 10, y: 10 } };
+    const floored = computeFittedExtent(makeInput(coords, { size: 1, minNodeSize: 10 }));
+    const sized = computeFittedExtent(makeInput(coords, { size: 10 }));
+    expect(floored).toEqual(sized);
   });
 });

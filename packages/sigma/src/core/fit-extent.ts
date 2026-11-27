@@ -36,6 +36,8 @@ export interface FittedExtentInput<D extends { size: number }> {
   stagePadding: number;
   zoomToSizeRatioFunction: (ratio: number) => number;
   itemSizesReference: "screen" | "positions";
+  /** Smallest node radius, in viewport pixels (the `minNodeSize` setting). */
+  minNodeSize: number;
   /** When set, grows each node's box to enclose its label. */
   fitLabels: boolean;
   /** Label AABB around the node center in viewport px, or null when none. */
@@ -60,6 +62,7 @@ export function computeFittedExtent<D extends { size: number }>(input: FittedExt
     stagePadding,
     zoomToSizeRatioFunction,
     itemSizesReference,
+    minNodeSize,
     fitLabels,
     nodeLabelBox,
   } = input;
@@ -99,7 +102,7 @@ export function computeFittedExtent<D extends { size: number }>(input: FittedExt
       // Node radius in viewport pixels at the default framing. Derived from this
       // iteration's matrix (not the frame-lagged graphToViewportRatio), so the
       // fit is correct on the very first render:
-      const radius = (data.size / zoomAtDefault) * (sizeInPositions ? pixelsPerUnit : 1);
+      const radius = Math.max((data.size / zoomAtDefault) * (sizeInPositions ? pixelsPerUnit : 1), minNodeSize);
 
       // Content box around the node center, in viewport pixels (y points down):
       let minX = -radius;

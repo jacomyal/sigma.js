@@ -478,6 +478,7 @@ export function collectBackdropUniforms(shapes: SDFShape[]): string[] {
     "u_labelPixelSnapping",
     "u_nodeDataTexture",
     "u_nodeDataTextureWidth",
+    "u_minNodeSize",
     "u_nodeFrameTexture",
     "u_nodeFrameTextureWidth",
     "u_layerAttributeTexture",

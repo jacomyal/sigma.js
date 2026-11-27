@@ -233,6 +233,7 @@ export function createLabelBackgroundProgram<
           "u_pickingPadding",
           "u_nodeDataTexture",
           "u_nodeDataTextureWidth",
+          "u_minNodeSize",
           "u_nodeFrameTexture",
           "u_nodeFrameTextureWidth",
         ] as U[],
@@ -285,6 +286,7 @@ export function createLabelBackgroundProgram<
       gl.uniform1f(uniformLocations.u_pickingPadding, params.labelPickingPadding);
       gl.uniform1i(uniformLocations.u_nodeDataTexture, params.nodeDataTextureUnit);
       gl.uniform1i(uniformLocations.u_nodeDataTextureWidth, params.nodeDataTextureWidth);
+      gl.uniform1f(uniformLocations.u_minNodeSize, params.minNodeSize * params.sizeRatio);
       gl.uniform1i(uniformLocations.u_nodeFrameTexture, params.nodeFrameTextureUnit);
       gl.uniform1i(uniformLocations.u_nodeFrameTextureWidth, params.nodeFrameTextureWidth);
     }

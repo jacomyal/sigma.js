@@ -316,6 +316,7 @@ export function collectLabelUniforms(): string[] {
     "u_pixelRatio",
     "u_nodeDataTexture",
     "u_nodeDataTextureWidth",
+    "u_minNodeSize",
     "u_nodeFrameTexture",
     "u_nodeFrameTextureWidth",
     "u_zoomLabelSizeRatio",
