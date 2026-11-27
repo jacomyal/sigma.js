@@ -496,6 +496,23 @@ function compileCases(
 }
 
 /**
+ * Compiles a conditional rule: its `then` block when the predicate matches,
+ * its optional `else` block otherwise.
+ */
+function compileConditionalRule(
+  rule: Record<string, unknown>,
+  staticDefaults: Record<string, unknown>,
+  when: (a: Attributes, s: object, gs: object, g: AbstractGraph) => boolean,
+): RuleApplier {
+  const then = compileStyleRule(rule.then as Record<string, unknown>, staticDefaults);
+  const otherwise = rule.else ? compileStyleRule(rule.else as Record<string, unknown>, staticDefaults) : null;
+  return (result, a, s, gs, g) => {
+    if (when(a, s, gs, g)) then(result, a, s, gs, g);
+    else otherwise?.(result, a, s, gs, g);
+  };
+}
+
+/**
  * Compiles a rule of any kind (match, conditional or plain).
  */
 function compileRule(rule: Record<string, unknown>, staticDefaults: Record<string, unknown>): RuleApplier {
@@ -512,24 +529,15 @@ function compileRule(rule: Record<string, unknown>, staticDefaults: Record<strin
   }
   if ("when" in rule && "then" in rule) {
     const when = rule.when as (a: Attributes, s: object, gs: object, g: AbstractGraph) => boolean;
-    const then = compileStyleRule(rule.then as Record<string, unknown>, staticDefaults);
-    return (result, a, s, gs, g) => {
-      if (when(a, s, gs, g)) then(result, a, s, gs, g);
-    };
+    return compileConditionalRule(rule, staticDefaults, when);
   }
   if ("whenState" in rule && "then" in rule) {
     const when = compileStatePredicate(rule.whenState);
-    const then = compileStyleRule(rule.then as Record<string, unknown>, staticDefaults);
-    return (result, a, s, gs, g) => {
-      if (when(s)) then(result, a, s, gs, g);
-    };
+    return compileConditionalRule(rule, staticDefaults, (_a, s) => when(s));
   }
   if ("whenData" in rule && "then" in rule) {
     const when = compileDataPredicate(rule.whenData);
-    const then = compileStyleRule(rule.then as Record<string, unknown>, staticDefaults);
-    return (result, a, s, gs, g) => {
-      if (when(a)) then(result, a, s, gs, g);
-    };
+    return compileConditionalRule(rule, staticDefaults, (a) => when(a));
   }
   return compileStyleRule(rule, staticDefaults);
 }
