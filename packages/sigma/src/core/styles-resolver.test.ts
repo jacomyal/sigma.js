@@ -382,6 +382,22 @@ describe("Style evaluation system", () => {
       const result = evaluateNodeStyle(styles, attrs, state, defaultGraphState, graph);
       expect(result.color).toBe("#f00");
     });
+
+    test("applies the else branch of conditional rules when the predicate fails", () => {
+      const attrs = { x: 0, y: 0, important: false };
+
+      const styles = [
+        { color: "#666", size: 10, opacity: 1 },
+        { whenState: "isHovered" as const, then: { color: "#f00" }, else: { color: "#0f0" } },
+        { whenData: "important", then: { size: 20 }, else: { size: 5 } },
+        { when: () => false, then: { opacity: 1 }, else: { opacity: 0.5 } },
+      ];
+
+      const result = evaluateNodeStyle(styles, attrs, defaultNodeState, defaultGraphState, graph);
+      expect(result.color).toBe("#0f0");
+      expect(result.size).toBe(5);
+      expect(result.opacity).toBe(0.5);
+    });
   });
 
   describe("match/cases rules", () => {
