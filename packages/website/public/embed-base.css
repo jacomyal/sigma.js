@@ -24,6 +24,7 @@ body {
 
 .controls-bar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
@@ -69,6 +70,9 @@ body {
 
 .controls-bar select {
   width: auto;
+  /* Long options are cut on the closed select, the open list shows them whole: */
+  max-width: 14rem;
+  text-overflow: ellipsis;
 }
 
 /* Right: action controls */
