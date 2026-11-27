@@ -1,4 +1,4 @@
-import { QUAD_VERTEX_SHADER, createFloatTexture, createProgram, getTextureSize } from "../../utils";
+import { QUAD_VERTEX_SHADER, createFloatTexture, createProgram, getTextureSize, readTexelsSync } from "../../utils";
 import { getForceAtlas2FragmentShader } from "./fragment";
 
 export type ForceAtlas2ProgramOptions = {
@@ -262,25 +262,7 @@ export class ForceAtlas2Program {
   }
 
   private readPositionsRegionSync(x: number, y: number, width: number, height: number): Float32Array {
-    const { gl } = this;
-
-    const framebuffer = gl.createFramebuffer();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.getPositionsTexture(), 0);
-    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.deleteFramebuffer(framebuffer);
-      throw new Error("ForceAtlas2Program: failed to create framebuffer for reading positions");
-    }
-
-    const positions = new Float32Array(width * height * 4);
-    gl.pixelStorei(gl.PACK_ALIGNMENT, 1);
-    gl.readPixels(x, y, width, height, gl.RGBA, gl.FLOAT, positions);
-
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.deleteFramebuffer(framebuffer);
-
-    return positions;
+    return readTexelsSync(this.gl, this.getPositionsTexture(), x, y, width, height);
   }
 
   public kill() {

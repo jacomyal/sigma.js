@@ -1,12 +1,12 @@
 import Sigma from "sigma";
 import { GLStateGuard } from "sigma/rendering";
-import { Coordinates, TypedEventEmitter } from "sigma/types";
+import { Coordinates, Extent, TypedEventEmitter } from "sigma/types";
 
 import { DEFAULT_FORCE_ATLAS_2_SETTINGS, ForceAtlas2Settings } from "./consts";
 import { ForceAtlas2Program } from "./programs/force-atlas-2";
 import { QuadTreeGPU, getDefaultQuadTreeDepth } from "./programs/quad-tree";
 import { ScatterProgram } from "./programs/scatter";
-import { AsyncTexelsReader, getTextureSize } from "./utils";
+import { AsyncTexelsReader, getTextureSize, readTexelsSync } from "./utils";
 
 const ATTRIBUTES_PER_ITEM = {
   nodesPosition: 4,
@@ -96,6 +96,8 @@ export class ForceAtlas2GPULayout extends TypedEventEmitter<ForceAtlas2GPULayout
   private deadline: number | null = null;
   private headlessTimeout: ReturnType<typeof setTimeout> | null = null;
   private totalIterations = 0;
+  // totalIterations when the current run began:
+  private runStartIterations = 0;
   // Current per-frame iterations count in "auto" mode, adapted with an
   // AIMD-style controller (see issueIterations). Kept across runs, since the
   // GPU throughput doesn't change between them:
@@ -274,6 +276,25 @@ export class ForceAtlas2GPULayout extends TypedEventEmitter<ForceAtlas2GPULayout
   }
 
   /**
+   * Returns the nodes' bounding box: the simulation's during a live run, read
+   * from the GPU (16 bytes, through a synchronous read, so not for every
+   * frame), the graph's otherwise.
+   */
+  public getBoundaries(): { x: Extent; y: Extent } {
+    // The GPU box is computed by each iteration, so it needs one in this run:
+    if (this.mode !== "live" || this.totalIterations === this.runStartIterations) return this.readGraphBoundaries();
+
+    let texel: Float32Array;
+    this.guard.save();
+    try {
+      texel = readTexelsSync(this.gl, this.quadTree!.getBoundariesTexture(), 0, 0, 1, 1);
+    } finally {
+      this.guard.restore();
+    }
+    return { x: [texel[0], texel[1]], y: [texel[2], texel[3]] };
+  }
+
+  /**
    * Moves a node: in the simulation during a live run (at the next frame,
    * without writing the graph), in the graph otherwise.
    */
@@ -352,6 +373,7 @@ export class ForceAtlas2GPULayout extends TypedEventEmitter<ForceAtlas2GPULayout
     this.lastBackportTime = performance.now();
     this.mode = mode;
     this.running = true;
+    this.runStartIterations = this.totalIterations;
     this.emit("started");
 
     if (mode === "live") this.renderer.scheduleRender();
@@ -619,6 +641,18 @@ export class ForceAtlas2GPULayout extends TypedEventEmitter<ForceAtlas2GPULayout
       fa2Program.setMovementItem(cache.index, new Float32Array([0, 0, 1, 0]));
     });
     this.pendingMoves.clear();
+  }
+
+  private readGraphBoundaries(): { x: Extent; y: Extent } {
+    let [minX, maxX, minY, maxY] = [Infinity, -Infinity, Infinity, -Infinity];
+    this.renderer.getGraph().forEachNode((_, { x, y }) => {
+      if (typeof x !== "number" || typeof y !== "number") return;
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y);
+    });
+    return { x: [minX, maxX], y: [minY, maxY] };
   }
 
   private readGraphPosition(node: string): Coordinates {

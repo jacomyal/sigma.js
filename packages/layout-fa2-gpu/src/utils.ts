@@ -63,6 +63,37 @@ export function createFramebuffer(
 }
 
 /**
+ * Synchronously reads a region of an RGBA float texture. This stalls the
+ * pipeline until the GPU is done, so only for occasional reads.
+ */
+export function readTexelsSync(
+  gl: WebGL2RenderingContext,
+  texture: WebGLTexture,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): Float32Array {
+  const framebuffer = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(framebuffer);
+    throw new Error("readTexelsSync: failed to create framebuffer");
+  }
+
+  const texels = new Float32Array(width * height * 4);
+  gl.pixelStorei(gl.PACK_ALIGNMENT, 1);
+  gl.readPixels(x, y, width, height, gl.RGBA, gl.FLOAT, texels);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.deleteFramebuffer(framebuffer);
+
+  return texels;
+}
+
+/**
  * Asynchronously reads a width x height RGBA float texture back to the CPU,
  * through a pixel pack buffer: the readPixels call is only *enqueued*, so the
  * CPU never waits for the GPU. Call poll() each frame to check for (and

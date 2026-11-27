@@ -273,6 +273,41 @@ describe("ForceAtlas2GPULayout", () => {
     layout.kill();
   }, 20000);
 
+  test<TestContext>("it should return the graph's boundaries outside a run", async ({ graph, sigma }) => {
+    const layout = new ForceAtlas2GPULayout(sigma);
+    const xs = graph.mapNodes((_, { x }) => x);
+    const ys = graph.mapNodes((_, { y }) => y);
+
+    expect(layout.getBoundaries()).toEqual({
+      x: [Math.min(...xs), Math.max(...xs)],
+      y: [Math.min(...ys), Math.max(...ys)],
+    });
+
+    layout.kill();
+  });
+
+  test<TestContext>("it should read the simulation's boundaries during a run", async ({ graph, sigma }) => {
+    const layout = new ForceAtlas2GPULayout(sigma, { iterationsPerFrame: 20, backportInterval: Infinity });
+
+    layout.start();
+    for (let i = 0; i < 5; i++) await waitForRender(sigma);
+
+    const positions = graph.mapNodes((node) => layout.getNodePosition(node));
+    const xs = positions.map(({ x }) => x);
+    const ys = positions.map(({ y }) => y);
+    const expected = { x: [Math.min(...xs), Math.max(...xs)], y: [Math.min(...ys), Math.max(...ys)] };
+    const { x, y } = layout.getBoundaries();
+
+    // The GPU boundaries lag one iteration behind the positions:
+    const tolerance = 0.05 * Math.max(expected.x[1] - expected.x[0], expected.y[1] - expected.y[0]);
+    [x[0] - expected.x[0], x[1] - expected.x[1], y[0] - expected.y[0], y[1] - expected.y[1]].forEach((delta) =>
+      expect(Math.abs(delta)).toBeLessThan(tolerance),
+    );
+
+    layout.stop();
+    layout.kill();
+  }, 20000);
+
   test<TestContext>("it should move nodes in the simulation during a run, without writing the graph", async ({
     graph,
     sigma,
