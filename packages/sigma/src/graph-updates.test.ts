@@ -753,3 +753,37 @@ describe("Position-only updates", () => {
     }
   });
 });
+
+describe("Window resizes", () => {
+  test("a window resize keeps one pixel per graph unit without autoRescale", async () => {
+    const graph = new Graph();
+    graph.addNode("n", { x: 50, y: 0, size: 10 });
+    const sigma = mount(graph, { settings: { autoRescale: false } });
+    await nextFrame();
+
+    // With a stale extent, the node would be drawn 1.5 times farther from the center:
+    sigma.getContainer().style.width = "300px";
+    sigma.getContainer().style.height = "300px";
+    window.dispatchEvent(new Event("resize"));
+    await nextFrame();
+
+    const position = sigma.graphToViewport({ x: 50, y: 0 });
+    expect(position.x).toBeCloseTo(200);
+    expect(position.y).toBeCloseTo(150);
+    expectPickableAtPosition(sigma, "n");
+  });
+
+  test("a window resize does not re-index edges", async () => {
+    const graph = createTestGraph();
+    const sigma = mount(graph);
+    await nextFrame();
+
+    const addAllEdges = vi.spyOn(sigma as unknown as { addAllEdges: () => void }, "addAllEdges");
+    sigma.getContainer().style.width = "300px";
+    window.dispatchEvent(new Event("resize"));
+    await nextFrame();
+
+    expect(addAllEdges).not.toHaveBeenCalled();
+    for (const node of graph.nodes()) expectPickableAtPosition(sigma, node);
+  });
+});

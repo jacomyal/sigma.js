@@ -87,7 +87,8 @@ export function bindInteractionHandlers<
   touchCaptor: TouchCaptor<N, E, G>,
   activeListeners: PlainObject<Listener>,
 ): void {
-  activeListeners.handleResize = () => internals.scheduleRefresh();
+  // render() resizes, and reprocesses the nodes if the size changed:
+  activeListeners.handleResize = () => internals.scheduleRender();
   window.addEventListener("resize", activeListeners.handleResize);
 
   // Hover detection: just record the position, resolution is asynchronous

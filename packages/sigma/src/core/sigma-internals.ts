@@ -90,7 +90,7 @@ export type SigmaInternals<
   setNodeState(key: string, state: Partial<BaseNodeState>): void;
   setEdgeState(key: string, state: Partial<BaseEdgeState>): void;
   updateContainerCursor(): void;
-  scheduleRefresh(): void;
+  scheduleRender(): void;
   viewportToFramedGraph(coords: Coordinates): Coordinates;
   viewportToGraph(coords: Coordinates): Coordinates;
   framedGraphToViewport(coords: Coordinates): Coordinates;

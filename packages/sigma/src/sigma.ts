@@ -499,7 +499,7 @@ export default class Sigma<
       setNodeState: (key, state) => this.setNodeState(key, state),
       setEdgeState: (key, state) => this.setEdgeState(key, state),
       updateContainerCursor: () => this.updateContainerCursor(),
-      scheduleRefresh: () => this.scheduleRefresh(),
+      scheduleRender: () => this.scheduleRender(),
       viewportToFramedGraph: (coords) => this.viewportToFramedGraph(coords),
       viewportToGraph: (coords) => this.viewportToGraph(coords),
       framedGraphToViewport: (coords) => this.framedGraphToViewport(coords),
@@ -2737,6 +2737,8 @@ export default class Sigma<
     // The viewport size affects the label culling grid, so it can change
     // which labels get displayed even with static data and camera.
     this.labelRenderer.labelsDirty = true;
+    // The label grid and some extents depend on the viewport size, edges do not:
+    if (this.pendingProcess === "none") this.pendingProcess = "nodes";
 
     // Sizing dom elements (stage is in extraElements)
     for (const element of [this.mouseLayer, ...Object.values(this.extraElements)]) {
