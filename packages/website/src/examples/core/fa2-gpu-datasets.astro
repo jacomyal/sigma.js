@@ -61,8 +61,10 @@
 
 <script>
   import { ForceAtlas2GPULayout } from "@sigma/layout-fa2-gpu";
+  import { getCameraStateToFitBBox } from "@sigma/utils";
   import Graph from "graphology";
   import random from "graphology-layout/random";
+  import forceAtlas2 from "graphology-layout-forceatlas2";
   import seedrandom from "seedrandom";
   import Sigma, { DEFAULT_STYLES } from "sigma";
 
@@ -101,6 +103,14 @@
       action: (running) => {
         if (running) layout.start();
         else layout.stop();
+      },
+    },
+    fitView: {
+      type: "button",
+      label: "Fit view",
+      // Reads the boundaries from the GPU, so it works while the layout runs:
+      action: () => {
+        if (layout) renderer.getCamera().animate(getCameraStateToFitBBox(renderer, layout.getBoundaries()));
       },
     },
   });
@@ -218,19 +228,22 @@
     settings: {
       enableNodeDrag: true,
       autoRescale: "once",
+      minEdgeThickness: 0.5,
+      minNodeSize: 1,
       // Drags read and move the layout's positions directly, without waiting for backports:
       getNodeDragPosition: (node) => layout.getNodePosition(node),
       setNodeDragPosition: (node, position) => layout.setNodePosition(node, position),
     },
   });
 
+  const { gravity, scalingRatio, slowDown, strongGravityMode } = forceAtlas2.inferSettings(graph);
   layout = new ForceAtlas2GPULayout(renderer, {
+    gravity,
+    scalingRatio,
+    slowDown,
+    strongGravityMode,
     quadTreeTheta: 0.5,
     iterationsPerFrame: iterationsPerFrame === "auto" ? "auto" : Number(iterationsPerFrame),
-    gravity: 0.05,
-    scalingRatio: 1,
-    slowDown: 3,
-    strongGravityMode: graph.order < 1e5,
     backportInterval: Infinity,
   });
 
