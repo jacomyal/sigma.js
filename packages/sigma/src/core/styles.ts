@@ -422,6 +422,8 @@ export const DEFAULT_NODE_DISPLAY_DATA: Omit<
   labelAttachmentPlacement: "below",
 };
 
+export const DEFAULT_EDGE_LABEL_SIZE = 12;
+
 /**
  * Default field values for EdgeDisplayData, applied at the start of each style evaluation.
  */
@@ -442,6 +444,7 @@ export const DEFAULT_EDGE_DISPLAY_DATA: Omit<
   zIndex: 0,
   label: "",
   labelColor: "#666",
+  labelSize: DEFAULT_EDGE_LABEL_SIZE,
   labelVisibility: "auto",
   labelDepth: "edges",
 };

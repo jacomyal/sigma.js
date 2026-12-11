@@ -167,6 +167,7 @@ export interface EdgeDisplayData extends DisplayData {
   parallelSpread?: number; // Perpendicular spread factor for parallel edges
   head?: string; // Head extremity type (e.g., "arrow")
   tail?: string; // Tail extremity type (e.g., "arrow")
+  labelSize?: number; // Label font size
   labelPosition?: EdgeLabelPosition; // Label position relative to edge path
   labelBackgroundColor?: string; // Label background fill color (transparent = no background)
   labelBackgroundPadding?: number; // Label background padding in pixels

@@ -33,13 +33,12 @@ import {
 import { KIND_REGISTRY, pickingIdOf } from "./interactive-kinds";
 import { LabelGrid, edgeLabelsToDisplayFromNodes } from "./labels";
 import { SigmaInternals } from "./sigma-internals";
-import { DEFAULT_NODE_DISPLAY_DATA } from "./styles";
+import { DEFAULT_EDGE_LABEL_SIZE, DEFAULT_NODE_DISPLAY_DATA } from "./styles";
 
 const X_LABEL_MARGIN = 150;
 const Y_LABEL_MARGIN = 50;
 const BACKDROP_AREA_MAP: Record<string, number> = { both: 0, node: 1, label: 2 };
 const EDGE_POSITION_MODE_MAP: Record<EdgeLabelPosition, number> = { over: 0, above: 1, below: 2, auto: 3 };
-const DEFAULT_EDGE_LABEL_SIZE = 12;
 const DEFAULT_EDGE_LABEL_PADDING = 3;
 
 /**
@@ -734,7 +733,7 @@ export class LabelRenderer<
           text: edgeData.label!,
           x: (sourceData.x + targetData.x) / 2,
           y: (sourceData.y + targetData.y) / 2,
-          size: DEFAULT_EDGE_LABEL_SIZE,
+          size: edgeData.labelSize ?? DEFAULT_EDGE_LABEL_SIZE,
           color: edgeData.labelColor,
           nodeSize: 0,
           nodeIndex: -1,
@@ -828,7 +827,7 @@ export class LabelRenderer<
 
       const data: EdgeLabelBackgroundData = {
         edgeIndex,
-        baseFontSize: DEFAULT_EDGE_LABEL_SIZE,
+        baseFontSize: edgeData.labelSize ?? DEFAULT_EDGE_LABEL_SIZE,
         totalTextWidth,
         positionMode,
         margin: defaultEdgeLabelMargin,
