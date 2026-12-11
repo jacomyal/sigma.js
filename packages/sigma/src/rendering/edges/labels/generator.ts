@@ -259,13 +259,16 @@ ${textureFetch.varyingAssignments}
   float margin = a_labelParams.x;
 
   // -------------------------------------------------------------------------
-  // Compute pixel-to-graph conversion (for fixed font size mode)
+  // Compute pixel-to-graph and label-size-to-graph conversions
   // -------------------------------------------------------------------------
   // This converts screen pixels to graph units such that N pixels on screen
   // becomes N pixels regardless of zoom level.
   // matrixScaleX is how much the matrix scales graph units to clip space
   float matrixScaleX = length(vec2(u_matrix[0][0], u_matrix[1][0]));
   float pixelToGraph = 2.0 / (matrixScaleX * u_resolution.x);
+  // Label sizes are in pixels, and scaled ones follow the zoom.
+  float zoomScale = ${isScaledMode ? "u_zoomSizeRatio" : "1.0"};
+  float sizeToGraph = pixelToGraph * zoomScale;
 
   // -------------------------------------------------------------------------
   // Step 1: Convert thickness to WebGL units
@@ -287,24 +290,11 @@ ${textureFetch.varyingAssignments}
   // -------------------------------------------------------------------------
   // Step 3: Compute font scale and text dimensions
   // -------------------------------------------------------------------------
-  // Font size modes:
-  // - "fixed": Constant pixel size regardless of zoom, using pixelToGraph conversion
-  // - "scaled": Scales with zoom using zoomToSizeRatioFunction
-  ${
-    isScaledMode
-      ? `// Scaled mode: font scales with zoom
-  float fontScale = baseFontSize / ATLAS_FONT_SIZE * u_zoomSizeRatio;
-  // Convert glyph-unit metrics to WebGL units (scales with zoom)
-  float textWidthWebGL = totalTextWidth * fontScale * u_correctionRatio / u_sizeRatio;
-  float charOffsetWebGL = charTextOffset * fontScale * u_correctionRatio / u_sizeRatio;
-  float charAdvanceWebGL = charAdvance * fontScale * u_correctionRatio / u_sizeRatio;`
-      : `// Fixed mode: font stays constant in screen pixels
-  float fontScale = baseFontSize / ATLAS_FONT_SIZE;
-  // Convert glyph-unit metrics to graph units using pixelToGraph (zoom-independent)
+  // fontScale is in screen pixels per atlas pixel
+  float fontScale = baseFontSize / ATLAS_FONT_SIZE * zoomScale;
   float textWidthWebGL = totalTextWidth * fontScale * pixelToGraph;
   float charOffsetWebGL = charTextOffset * fontScale * pixelToGraph;
-  float charAdvanceWebGL = charAdvance * fontScale * pixelToGraph;`
-  }
+  float charAdvanceWebGL = charAdvance * fontScale * pixelToGraph;
 
   // Font scale varying for fragment shader gamma scaling.
   // Ratio of rendered font size to atlas font size — used to tighten the
@@ -337,15 +327,8 @@ ${textureFetch.varyingAssignments}
   // Position modes: 0=over, 1=above, 2=below, 3=auto
   // Needed early for curvature-adaptive character spacing in Step 7
   float halfThickness = webGLThickness * 0.5;
-  ${
-    isScaledMode
-      ? `// Scaled mode: margin and text height scale with zoom (same factor as font)
-  float marginWebGL = margin * u_zoomSizeRatio * u_correctionRatio / u_sizeRatio;
-  float halfTextHeight = baseFontSize * 0.35 * u_zoomSizeRatio * u_correctionRatio / u_sizeRatio;`
-      : `// Fixed mode: margin and text height stay constant in screen pixels
-  float marginWebGL = margin * pixelToGraph;
-  float halfTextHeight = baseFontSize * 0.35 * pixelToGraph;`
-  }
+  float marginWebGL = margin * sizeToGraph;
+  float halfTextHeight = baseFontSize * 0.35 * sizeToGraph;
   float perpOffset = computeEdgeLabelPerpOffset(
     positionMode, halfThickness, marginWebGL, halfTextHeight, readingSign, screenDir
   );
@@ -379,13 +362,7 @@ ${textureFetch.varyingAssignments}
     vec2 concavity = queryGetCornerConcavity(pathId, source, target, perpOffset);
 
     // Skip distance in graph units, proportional to on-screen font size
-    // For fixed mode: use pixelToGraph so gap stays constant regardless of zoom
-    // For scaled mode: use the same conversion as text width
-    ${
-      isScaledMode
-        ? `float skipDistGraph = STEP_INNER_CORNER_SKIP_FACTOR * baseFontSize * u_zoomSizeRatio * u_correctionRatio / u_sizeRatio;`
-        : `float skipDistGraph = STEP_INNER_CORNER_SKIP_FACTOR * baseFontSize * pixelToGraph;`
-    }
+    float skipDistGraph = STEP_INNER_CORNER_SKIP_FACTOR * baseFontSize * sizeToGraph;
 
     // Corner t values for detecting crossings during traversal
     float corner1T = cornerTs.x;
@@ -547,11 +524,7 @@ ${textureFetch.varyingAssignments}
   mat2 rotation = mat2(readingDir.x, readingDir.y, -readingDir.y, readingDir.x);
 
   // Convert pixel offset to WebGL units for rotation
-  ${
-    isScaledMode
-      ? `vec2 quadPosWebGL = quadPos * u_correctionRatio / u_sizeRatio; // Scaled mode`
-      : `vec2 quadPosWebGL = quadPos * pixelToGraph; // Fixed mode: use pixelToGraph for zoom-independent size`
-  }
+  vec2 quadPosWebGL = quadPos * pixelToGraph;
 
   // Rotate around character center on path
   vec2 rotatedOffset = rotation * quadPosWebGL;
@@ -584,11 +557,7 @@ ${hasBorder ? "  v_borderColor = a_borderColor;\n  v_borderColor.a *= bias;\n  v
   // Step 13: Compute edge fade for soft truncation
   // -------------------------------------------------------------------------
   // Convert fade width from pixels to WebGL units
-  ${
-    isScaledMode
-      ? `float fadeWidthWebGL = FADE_WIDTH_PIXELS * u_correctionRatio / u_sizeRatio;`
-      : `float fadeWidthWebGL = FADE_WIDTH_PIXELS * pixelToGraph;`
-  }
+  float fadeWidthWebGL = FADE_WIDTH_PIXELS * pixelToGraph;
 
   // Compute the arc position of THIS VERTEX (not just character center)
   // The quad extends from charCenter - advance/2 to charCenter + advance/2

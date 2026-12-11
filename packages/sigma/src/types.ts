@@ -368,7 +368,7 @@ export type EdgeLabelPosition = "over" | "above" | "below" | "auto";
 /**
  * Font size mode for edge labels.
  * - "fixed": Constant pixel size regardless of zoom (default)
- * - "scaled": Scales with zoom level using zoomToSizeRatioFunction from settings
+ * - "scaled": Scales with zoom: labels render at `labelSize / zoomToSizeRatioFunction(cameraRatio)` pixels
  */
 export type EdgeLabelFontSizeMode = "fixed" | "scaled";
 

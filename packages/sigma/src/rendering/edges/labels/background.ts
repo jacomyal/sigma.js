@@ -178,9 +178,11 @@ ${textureFetch.varyingAssignments}
   v_sourceNodeSize = sourceSize;
   v_targetNodeSize = targetSize;
 
-  // --- Pixel-to-graph conversion (fixed font mode) ---
+  // --- Pixel-to-graph and label-size-to-graph conversions ---
   float matrixScaleX = length(vec2(u_matrix[0][0], u_matrix[1][0]));
   float pixelToGraph = 2.0 / (matrixScaleX * u_resolution.x);
+  // Label sizes are in pixels, and scaled ones follow the zoom.
+  float sizeToGraph = ${isScaledMode ? "pixelToGraph * u_zoomSizeRatio" : "pixelToGraph"};
 
   float webGLThickness = thickness * u_correctionRatio / u_sizeRatio;
 
@@ -196,17 +198,9 @@ ${textureFetch.varyingAssignments}
 
   // --- Text dimensions ---
   float baseFontSize = a_baseFontSize;
-  ${
-    isScaledMode
-      ? `float fontScale = baseFontSize / ATLAS_FONT_SIZE * u_zoomSizeRatio;
-  float textWidthWebGL = a_totalTextWidth * fontScale * u_correctionRatio / u_sizeRatio;
-  float halfTextHeight = baseFontSize * 0.35 * u_zoomSizeRatio * u_correctionRatio / u_sizeRatio;
-  float marginWebGL = a_margin * u_zoomSizeRatio * u_correctionRatio / u_sizeRatio;`
-      : `float fontScale = baseFontSize / ATLAS_FONT_SIZE;
-  float textWidthWebGL = a_totalTextWidth * fontScale * pixelToGraph;
-  float halfTextHeight = baseFontSize * 0.35 * pixelToGraph;
-  float marginWebGL = a_margin * pixelToGraph;`
-  }
+  float textWidthWebGL = a_totalTextWidth * baseFontSize / ATLAS_FONT_SIZE * sizeToGraph;
+  float halfTextHeight = baseFontSize * 0.35 * sizeToGraph;
+  float marginWebGL = a_margin * sizeToGraph;
   float paddingWebGL = a_padding * pixelToGraph;
 
   // --- Alpha modifier (shared with edge label shader) ---

@@ -499,8 +499,8 @@ export interface EdgeLabelOptions {
   /**
    * Font size mode for edge labels.
    * - "fixed": Constant pixel size regardless of zoom (default)
-   * - "scaled": Scales with zoom level using zoomToSizeRatioFunction from settings
-   * Default: uses settings.edgeLabelFontSizeMode
+   * - "scaled": Scales with zoom: labels render at `labelSize / zoomToSizeRatioFunction(cameraRatio)` pixels
+   * Default: "fixed"
    */
   fontSizeMode?: EdgeLabelFontSizeMode;
 

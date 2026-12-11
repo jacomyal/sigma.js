@@ -172,8 +172,8 @@ styles: {
 
 Edge labels support two font size modes, configured in `primitives.edges.label`:
 
-- **`"fixed"`** (default): constant pixel size regardless of zoom
-- **`"scaled"`**: scales with camera zoom
+- **`"fixed"`** (default): labels render at `labelSize` pixels, regardless of zoom
+- **`"scaled"`**: labels render at `labelSize / zoomToSizeRatioFunction(cameraRatio)` pixels, so they grow and shrink with the zoom like node sizes do
 
 ```typescript
 primitives: {
