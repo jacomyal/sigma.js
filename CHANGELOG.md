@@ -1,5 +1,46 @@
 # sigma.js - changelog:
 
+## 4.1.0
+
+### Behavior changes
+
+- Styles are compiled once, when given: mutating the `styles` object afterwards has no effect (use the new `setStyles`
+  method instead), and malformed rules throw right away, even if they never match
+
+### Features
+
+- Adds `setStyles(styles)`, to replace the styles declaration after construction
+- Adds `minNodeSize` setting: smallest node radius, in pixels (default `0`). It also applies to the label size threshold
+  and to auto-rescale fitting
+- Adds `getNodeDragPosition` and `setNodeDragPosition` settings, to read and write dragged node positions somewhere
+  other than the graph attributes (`setNodeDragPosition` cannot be combined with `dragPositionToAttributes`)
+- `@sigma/utils@4.1.0` - Adds `getCameraStateToFitBBox(sigma, bbox)`, to fit the camera to a graph bounding box
+- `@sigma/utils@4.1.0` - Applies `minNodeSize` in `getNodesInViewport` (requires `sigma@^4.1.0`)
+- `@sigma/layout-fa2-gpu@4.1.0` - Adds `getNodePosition` and `setNodePosition`, which read and write GPU positions
+  during live runs (works with sigma's new drag position settings)
+- `@sigma/layout-fa2-gpu@4.1.0` - Adds `getBoundaries()`, which reads the bounding box from the GPU during live runs
+
+### Bug fixes
+
+- [#1552](https://github.com/jacomyal/sigma.js/issues/1552) - Fixes labels whose glyphs land beyond the first atlas page
+- [#1567](https://github.com/jacomyal/sigma.js/issues/1567) - Applies the `labelSize` style to edge labels (it was
+  hardcoded to 12)
+- [#1567](https://github.com/jacomyal/sigma.js/issues/1567) - Fixes `"scaled"` edge labels applying the zoom twice
+- Applies the `else` branch of conditional style rules (`when`, `whenState`, `whenData`)
+- Clears the stage background when stage styles stop setting it
+- Fixes parallel edge groups after `setGraph`
+- Fixes picking IDs after nodes are removed and added again
+
+### Performance
+
+- Compiles styles once, at construction
+- Skips style evaluation when only `x`/`y` attributes change
+- Reprocesses only nodes on viewport resize, instead of a full refresh
+- Picks items by ID ranges per kind, instead of maps per item
+- Speeds up edge storage and sorting (data texture slots, depth sort without buckets, parallel edge indexing only)
+- Avoids storing default item states, and skips sorts when all `zIndex` values are equal
+- Passes attributes directly to `addNode`/`addEdge` on full refresh
+
 ## 4.0.6
 
 ### Bug fixes
