@@ -27,6 +27,7 @@ import { floatColor, getPixelRatio } from "../../../utils";
 // ============================================================================
 
 import { DEFAULT_LABEL_MARGIN, POSITION_MODE_MAP } from "../../glsl";
+import { createGlyphAtlasTexture, getGlyphAtlasLayerSize, uploadGlyphAtlasPages } from "../../glyph-atlas-texture";
 import { InstancedProgramDefinition, ProgramInfo } from "../../utils";
 import { LabelOptions } from "../types";
 import { LabelProgram } from "./base";
@@ -124,7 +125,7 @@ export function createLabelProgram<
     /** Actual atlas font size (= DEFAULT × pixelRatio), used for scale calculations */
     private atlasFontSize: number;
 
-    /** WebGL texture containing the glyph atlas */
+    /** WebGL texture array containing the glyph atlas pages */
     private atlasTexture: WebGLTexture | null = null;
 
     /** Gamma value for SDF edge sharpness (√2 works well for most cases) */
@@ -160,17 +161,10 @@ export function createLabelProgram<
       this.sdfBuffer = DEFAULT_SDF_ATLAS_OPTIONS.cutoff;
 
       // Create and configure WebGL texture for glyph atlas
-      this.atlasTexture = gl.createTexture();
+      this.atlasTexture = createGlyphAtlasTexture(gl);
       if (!this.atlasTexture) {
         throw new Error("NodeLabelProgram: failed to create atlas texture");
       }
-
-      gl.bindTexture(gl.TEXTURE_2D, this.atlasTexture);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.bindTexture(gl.TEXTURE_2D, null);
 
       // Subscribe to atlas updates to know when to re-upload texture
       this.atlasManager.on(SDFAtlasManager.ATLAS_UPDATED_EVENT, () => {
@@ -207,6 +201,7 @@ export function createLabelProgram<
           { name: "a_charOffset", size: 2, type: FLOAT },
           { name: "a_charSize", size: 2, type: FLOAT },
           { name: "a_texCoords", size: 4, type: FLOAT },
+          { name: "a_atlasLayer", size: 1, type: FLOAT },
           { name: "a_color", size: 4, type: UNSIGNED_BYTE, normalized: true },
           { name: "a_margin", size: 1, type: FLOAT },
           { name: "a_positionMode", size: 1, type: FLOAT },
@@ -362,6 +357,9 @@ export function createLabelProgram<
       floats[i++] = glyph.atlasWidth;
       floats[i++] = glyph.atlasHeight;
 
+      // a_atlasLayer: Atlas page holding the glyph
+      floats[i++] = glyph.atlasIndex;
+
       // a_color: Packed RGBA color
       floats[i++] = color;
 
@@ -405,27 +403,11 @@ export function createLabelProgram<
     private updateAtlasTexture(): void {
       if (!this.atlasNeedsUpdate) return;
 
-      const gl = this.normalProgram.gl;
       const textures = this.atlasManager.getTextures();
 
-      if (textures.length === 0) return;
+      if (textures.length === 0 || !this.atlasTexture) return;
 
-      // Currently only support single atlas texture
-      const imageData = textures[0];
-
-      gl.bindTexture(gl.TEXTURE_2D, this.atlasTexture);
-      gl.texImage2D(
-        gl.TEXTURE_2D,
-        0,
-        gl.RGBA,
-        imageData.width,
-        imageData.height,
-        0,
-        gl.RGBA,
-        gl.UNSIGNED_BYTE,
-        imageData.data,
-      );
-      gl.bindTexture(gl.TEXTURE_2D, null);
+      uploadGlyphAtlasPages(this.normalProgram.gl, this.atlasTexture, textures);
 
       this.atlasNeedsUpdate = false;
     }
@@ -449,17 +431,13 @@ export function createLabelProgram<
       // Viewport size in physical pixels
       gl.uniform2f(uniformLocations.u_resolution, params.width * params.pixelRatio, params.height * params.pixelRatio);
 
-      // Atlas texture size
-      const textures = this.atlasManager.getTextures();
-      if (textures.length > 0) {
-        gl.uniform2f(uniformLocations.u_atlasSize, textures[0].width, textures[0].height);
-      } else {
-        gl.uniform2f(uniformLocations.u_atlasSize, 1, 1);
-      }
+      // Atlas layer size
+      const [atlasWidth, atlasHeight] = getGlyphAtlasLayerSize(this.atlasManager.getTextures());
+      gl.uniform2f(uniformLocations.u_atlasSize, atlasWidth, atlasHeight);
 
       // Bind atlas texture to texture unit 0
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, this.atlasTexture);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.atlasTexture);
       gl.uniform1i(uniformLocations.u_atlas, 0);
 
       // Bind node data texture (already bound by sigma.ts to the designated unit)

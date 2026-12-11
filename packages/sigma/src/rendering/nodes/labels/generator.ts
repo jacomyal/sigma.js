@@ -67,6 +67,7 @@ in float a_nodeIndex;        // Index into node data texture
 in vec2 a_charOffset;        // Character offset from label origin (pixels)
 in vec2 a_charSize;          // Character dimensions (pixels)
 in vec4 a_texCoords;         // Atlas coords: (x, y, width, height) in pixels
+in float a_atlasLayer;       // Atlas page holding the glyph
 in vec4 a_color;             // Text color (RGBA)
 in float a_margin;           // Gap between node edge and label (pixels)
 in float a_positionMode;     // Position: 0=right, 1=left, 2=above, 3=below, 4=over
@@ -101,7 +102,7 @@ uniform float u_pixelRatio;
 // Varyings
 // ============================================================================
 
-out vec2 v_texCoord;
+out vec3 v_texCoord;
 out vec4 v_color;
 out float v_fontScale;
 
@@ -229,7 +230,7 @@ ${step3Code}
   // -------------------------------------------------------------------------
   // Step 5: Texture coordinates
   // -------------------------------------------------------------------------
-  v_texCoord = (a_texCoords.xy + cornerOffset * a_texCoords.zw) / u_atlasSize;
+  v_texCoord = vec3((a_texCoords.xy + cornerOffset * a_texCoords.zw) / u_atlasSize, a_atlasLayer);
 
   // -------------------------------------------------------------------------
   // Step 6: Pass color
@@ -254,11 +255,11 @@ export function generateLabelFragmentShader(): string {
   const glsl = /*glsl*/ `#version 300 es
 precision highp float;
 
-in vec2 v_texCoord;
+in vec3 v_texCoord;
 in vec4 v_color;
 in float v_fontScale;
 
-uniform sampler2D u_atlas;
+uniform mediump sampler2DArray u_atlas;
 uniform float u_gamma;
 uniform float u_sdfBuffer;
 uniform float u_pixelRatio;

@@ -127,7 +127,7 @@ in vec4 a_charDims;         // (charSize.x, charSize.y, charOffset.x, charOffset
 in vec4 a_texCoords;        // (x, y, width, height) in atlas pixels
 
 // Label parameters
-in vec2 a_labelParams;      // (margin, unused)
+in vec2 a_labelParams;      // (margin, atlas layer)
 
 // Appearance
 in vec4 a_color;            // Character color (RGBA, normalized)
@@ -167,7 +167,7 @@ ${textureFetch.uniformDeclarations}
 // Varyings
 // ============================================================================
 
-out vec2 v_texCoord;
+out vec3 v_texCoord;
 out vec4 v_color;
 ${hasBorder ? "out vec4 v_borderColor;" : ""}
 out float v_edgeFade;  // 0 = fully visible, 1 = fully faded (outside body)
@@ -570,7 +570,7 @@ ${textureFetch.varyingAssignments}
   // -------------------------------------------------------------------------
   // Flip Y for texture coordinates (texture Y goes down, quad Y goes up)
   vec2 texCorner = vec2(a_quadCorner.x, 1.0 - a_quadCorner.y);
-  v_texCoord = (a_texCoords.xy + texCorner * a_texCoords.zw) / u_atlasSize;
+  v_texCoord = vec3((a_texCoords.xy + texCorner * a_texCoords.zw) / u_atlasSize, a_labelParams.y);
 
   // -------------------------------------------------------------------------
   // Step 12: Pass color, border color, and alpha modifier
@@ -632,7 +632,7 @@ export function generateEdgeLabelFragmentShader(options: { hasBorder?: boolean }
   const glsl = /*glsl*/ `#version 300 es
 precision highp float;
 
-in vec2 v_texCoord;
+in vec3 v_texCoord;
 in vec4 v_color;
 ${hasBorder ? "in vec4 v_borderColor;" : ""}
 in float v_edgeFade;  // 0 = fully visible, 1 = fully faded
@@ -640,7 +640,7 @@ in float v_alphaModifier;  // 0-1 based on label visibility ratio
 in float v_fontScale;  // Ratio of rendered font size to atlas font size
 ${hasBorder ? "in float v_positionMode;  // Position mode (0=over, 1=above, 2=below, 3=auto)" : ""}
 
-uniform sampler2D u_atlas;
+uniform mediump sampler2DArray u_atlas;
 uniform float u_gamma;
 uniform float u_sdfBuffer;
 uniform float u_pixelRatio;

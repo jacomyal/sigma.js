@@ -29,6 +29,7 @@ import {
   computeAttributeLayout,
   packAttributes,
 } from "../../data-texture";
+import { createGlyphAtlasTexture, getGlyphAtlasLayerSize, uploadGlyphAtlasPages } from "../../glyph-atlas-texture";
 import { LabelProgram } from "../../nodes/labels/base";
 import { InstancedProgramDefinition, ProgramInfo } from "../../utils";
 import { layerPlain } from "../layers";
@@ -154,7 +155,7 @@ export function createEdgeLabelProgram<
     /** Manages SDF glyph generation and atlas packing */
     private atlasManager: SDFAtlasManager;
 
-    /** WebGL texture containing the glyph atlas */
+    /** WebGL texture array containing the glyph atlas pages */
     private atlasTexture: WebGLTexture | null = null;
 
     /** Gamma value for SDF edge sharpness */
@@ -208,17 +209,10 @@ export function createEdgeLabelProgram<
       this.sdfBuffer = DEFAULT_SDF_ATLAS_OPTIONS.cutoff;
 
       // Create and configure WebGL texture for glyph atlas
-      this.atlasTexture = gl.createTexture();
+      this.atlasTexture = createGlyphAtlasTexture(gl);
       if (!this.atlasTexture) {
         throw new Error("EdgeLabelProgram: failed to create atlas texture");
       }
-
-      gl.bindTexture(gl.TEXTURE_2D, this.atlasTexture);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.bindTexture(gl.TEXTURE_2D, null);
 
       // Subscribe to atlas updates
       this.atlasManager.on(SDFAtlasManager.ATLAS_UPDATED_EVENT, () => {
@@ -280,7 +274,7 @@ export function createEdgeLabelProgram<
 
           // Atlas texture coordinates and margin
           { name: "a_texCoords", size: 4, type: FLOAT }, // (x, y, width, height)
-          { name: "a_labelParams", size: 2, type: FLOAT }, // (margin, unused)
+          { name: "a_labelParams", size: 2, type: FLOAT }, // (margin, atlas layer)
 
           // Appearance
           { name: "a_color", size: 4, type: UNSIGNED_BYTE, normalized: true },
@@ -368,7 +362,7 @@ export function createEdgeLabelProgram<
      *
      * Atlas:
      * - a_texCoords (4): Texture coordinates
-     * - a_labelParams (2): Margin, unused
+     * - a_labelParams (2): Margin, atlas layer
      *
      * Appearance:
      * - a_color (1): Packed RGBA color
@@ -432,11 +426,11 @@ export function createEdgeLabelProgram<
       floats[i++] = glyph.atlasWidth;
       floats[i++] = glyph.atlasHeight;
 
-      // a_labelParams: (margin, unused)
+      // a_labelParams: (margin, atlas layer)
       // Use program-level margin override if specified, otherwise use labelData.margin
       const effectiveMargin = GeneratedEdgeLabelProgram.labelMargin ?? labelData.margin;
       floats[i++] = effectiveMargin;
-      floats[i++] = 0; // unused
+      floats[i++] = glyph.atlasIndex;
 
       // a_color: packed RGBA
       floats[i++] = color;
@@ -506,26 +500,11 @@ export function createEdgeLabelProgram<
     private updateAtlasTexture(): void {
       if (!this.atlasNeedsUpdate) return;
 
-      const gl = this.normalProgram.gl;
       const textures = this.atlasManager.getTextures();
 
-      if (textures.length === 0) return;
+      if (textures.length === 0 || !this.atlasTexture) return;
 
-      const imageData = textures[0];
-
-      gl.bindTexture(gl.TEXTURE_2D, this.atlasTexture);
-      gl.texImage2D(
-        gl.TEXTURE_2D,
-        0,
-        gl.RGBA,
-        imageData.width,
-        imageData.height,
-        0,
-        gl.RGBA,
-        gl.UNSIGNED_BYTE,
-        imageData.data,
-      );
-      gl.bindTexture(gl.TEXTURE_2D, null);
+      uploadGlyphAtlasPages(this.normalProgram.gl, this.atlasTexture, textures);
 
       this.atlasNeedsUpdate = false;
     }
@@ -539,8 +518,7 @@ export function createEdgeLabelProgram<
      */
     setUniforms(params: RenderParams, programInfo: ProgramInfo): void {
       const { gl, uniformLocations } = programInfo;
-      const textures = this.atlasManager.getTextures();
-      const atlasSize = textures.length > 0 ? [textures[0].width, textures[0].height] : [1, 1];
+      const atlasSize = getGlyphAtlasLayerSize(this.atlasManager.getTextures());
 
       // Transform uniforms
       gl.uniformMatrix3fv(uniformLocations.u_matrix, false, params.matrix);
@@ -562,7 +540,7 @@ export function createEdgeLabelProgram<
 
       // Bind atlas texture to texture unit 0
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, this.atlasTexture);
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.atlasTexture);
       gl.uniform1i(uniformLocations.u_atlas, 0);
 
       // Bind node data texture (already bound by sigma.ts to the designated unit)
