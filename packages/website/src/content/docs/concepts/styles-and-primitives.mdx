@@ -354,6 +354,25 @@ when: (attributes, state, graphState, graph) => graphState.hasActiveSubgraph && 
 For the complete list of built-in state flags, see the [State flags](/reference/state-flags/) reference. For all
 available style properties, see the [Style properties](/reference/style-properties/) reference.
 
+### Updating styles
+
+Sigma compiles styles once, when they are given. Mutating the styles objects afterwards has no effect. To replace them,
+call `setStyles`:
+
+```typescript
+sigma.setStyles({
+  nodes: [DEFAULT_STYLES.nodes, { color: "#e22653" }],
+  edges: DEFAULT_STYLES.edges,
+});
+```
+
+As in the constructor, missing `nodes` or `edges` fall back to the defaults. A stage `background` that the new styles
+no longer set is removed from the container. An invalid declaration throws, and the current styles stay in place.
+
+`setStyles` recompiles the styles and reprocesses the whole graph. It fits rare, global changes, such as switching
+themes. For looks that change with interaction or app state, use state-based rules (`whenState`, `matchState`, graph
+state) instead: sigma then re-evaluates only what the state change affects.
+
 ## Full example
 
 Here is a complete example combining primitives and styles to render nodes with borders that highlight on hover:

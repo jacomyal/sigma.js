@@ -21,7 +21,9 @@ import {
   NumericalAttributeBinding,
   type StageInlineConditional,
   type StageInlineFunctionConditional,
+  type StageStyleProperties,
   type StageStyleValue,
+  type StageStyles,
   StatePredicate,
   isAttributeBinding,
   isInlineDataConditional,
@@ -763,7 +765,7 @@ function resolveStageStyleValue<GS extends BaseGraphState, T>(
  * Evaluates a complete stage style declaration.
  */
 export function evaluateStageStyle<GS extends BaseGraphState>(
-  styleDeclaration: Record<string, unknown> | Record<string, unknown>[] | undefined,
+  styleDeclaration: StageStyles<GS> | undefined,
   graphState: GS,
 ): ResolvedStageStyle {
   const result: ResolvedStageStyle = {};
@@ -772,18 +774,12 @@ export function evaluateStageStyle<GS extends BaseGraphState>(
   const rules = Array.isArray(styleDeclaration) ? styleDeclaration : [styleDeclaration];
 
   for (const rule of rules) {
-    if ("when" in rule && "then" in rule) {
-      const matches = (rule.when as (gs: GS) => boolean)(graphState);
-      const branch = matches ? rule.then : rule.else;
-      if (branch && typeof branch === "object") {
-        applyStageStyleRule(result, branch as Record<string, unknown>, graphState);
-      }
-    } else if ("whenState" in rule && "then" in rule) {
-      const matches = evaluateStatePredicate(rule.whenState as StatePredicate<GS>, graphState);
-      const branch = matches ? rule.then : rule.else;
-      if (branch && typeof branch === "object") {
-        applyStageStyleRule(result, branch as Record<string, unknown>, graphState);
-      }
+    if ("when" in rule) {
+      const branch = rule.when(graphState) ? rule.then : rule.else;
+      if (branch) applyStageStyleRule(result, branch, graphState);
+    } else if ("whenState" in rule) {
+      const branch = evaluateStatePredicate(rule.whenState, graphState) ? rule.then : rule.else;
+      if (branch) applyStageStyleRule(result, branch, graphState);
     } else {
       applyStageStyleRule(result, rule, graphState);
     }
@@ -794,7 +790,7 @@ export function evaluateStageStyle<GS extends BaseGraphState>(
 
 function applyStageStyleRule<GS extends BaseGraphState>(
   result: ResolvedStageStyle,
-  rule: Record<string, unknown>,
+  rule: StageStyleProperties<GS>,
   graphState: GS,
 ): void {
   for (const [key, value] of Object.entries(rule)) {

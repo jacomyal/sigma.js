@@ -605,6 +605,72 @@ describe("Compiled styles and shared default states", () => {
     sigma.kill();
   });
 
+  test<SigmaTestContext>("setStyles applies new node and edge styles", ({ container }) => {
+    const sigma = new Sigma(createGraph(), container, {
+      styles: { nodes: [DEFAULT_STYLES.nodes, { color: "#ff0000" }], edges: DEFAULT_STYLES.edges },
+    });
+
+    sigma.setStyles({
+      nodes: [DEFAULT_STYLES.nodes, { color: "#00ff00" }],
+      edges: [DEFAULT_STYLES.edges, { color: "#0000ff" }],
+    });
+
+    expect(sigma.getNodeDisplayData("n1")?.color).toBe("#00ff00");
+    expect(sigma.getEdgeDisplayData("e1")?.color).toBe("#0000ff");
+    expect(sigma.getStyles().nodes).toEqual([DEFAULT_STYLES.nodes, { color: "#00ff00" }]);
+    sigma.kill();
+  });
+
+  test<SigmaTestContext>("setStyles updates which state changes re-evaluate styles", async ({ container }) => {
+    const sigma = new Sigma(createGraph(), container, {
+      styles: { nodes: [DEFAULT_STYLES.nodes, { color: "#ff0000" }], edges: DEFAULT_STYLES.edges },
+    });
+
+    sigma.setStyles({
+      nodes: [DEFAULT_STYLES.nodes, { color: "#ff0000" }, { whenState: "isHighlighted", then: { color: "#00ff00" } }],
+      edges: DEFAULT_STYLES.edges,
+    });
+    sigma.setNodeState("n1", { isHighlighted: true });
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+
+    expect(sigma.getNodeDisplayData("n1")?.color).toBe("#00ff00");
+    expect(sigma.getNodeDisplayData("n2")?.color).toBe("#ff0000");
+    sigma.kill();
+  });
+
+  test<SigmaTestContext>("setStyles throws on a malformed rule and keeps the current styles", ({ container }) => {
+    const sigma = new Sigma(createGraph(), container, {
+      styles: { nodes: [DEFAULT_STYLES.nodes, { color: "#ff0000" }], edges: DEFAULT_STYLES.edges },
+    });
+
+    expect(() =>
+      sigma.setStyles({ nodes: [DEFAULT_STYLES.nodes, { whenData: "never", then: null }] as never }),
+    ).toThrow();
+
+    sigma.refresh();
+    expect(sigma.getNodeDisplayData("n1")?.color).toBe("#ff0000");
+    expect(sigma.getStyles().nodes).toEqual([DEFAULT_STYLES.nodes, { color: "#ff0000" }]);
+    sigma.kill();
+  });
+
+  test<SigmaTestContext>("setStyles clears a stage background it removes", ({ container }) => {
+    const sigma = new Sigma(createGraph(), container, { styles: { stage: { background: "#ff0000" } } });
+    expect(container.style.backgroundColor).toBe("rgb(255, 0, 0)");
+
+    sigma.setStyles({});
+    expect(container.style.backgroundColor).toBe("");
+    sigma.kill();
+  });
+
+  test<SigmaTestContext>("setStyles keeps the container background without stage styles", ({ container }) => {
+    container.style.backgroundColor = "#0000ff";
+    const sigma = new Sigma(createGraph(), container);
+
+    sigma.setStyles({});
+    expect(container.style.backgroundColor).toBe("rgb(0, 0, 255)");
+    sigma.kill();
+  });
+
   test<SigmaTestContext>("a malformed rule throws at construction, even if it never matches", ({ container }) => {
     expect(
       () =>

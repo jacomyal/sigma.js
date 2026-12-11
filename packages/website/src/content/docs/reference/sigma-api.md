@@ -132,6 +132,17 @@ box after the first rendering, especially for applications with nodes dragging c
 Sigma v4 has a shortcut for that, using the `autoRescale: 'once'` setting.
 :::
 
+## Styles and primitives
+
+| Method              | Returns                 | Description                                                                        |
+| ------------------- | ----------------------- | ---------------------------------------------------------------------------------- |
+| `getStyles()`       | `StylesDeclaration`     | Get a shallow copy of the current styles declaration                               |
+| `setStyles(styles)` | `this`                  | Replace the styles declaration, recompile it and refresh. Throws on invalid styles |
+| `getPrimitives()`   | `PrimitivesDeclaration` | Get a shallow copy of the primitives declaration                                   |
+
+Styles are compiled once: mutating the objects given to the constructor or to `setStyles` has no effect. See
+[Updating styles](/concepts/styles-and-primitives/#updating-styles).
+
 ## Settings
 
 | Method                   | Returns       | Description                                           |

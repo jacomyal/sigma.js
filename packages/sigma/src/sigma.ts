@@ -244,7 +244,7 @@ export default class Sigma<
   private autoRescaleFrozen = false;
 
   // New v4 API: primitives and styles declarations
-  private stylesDeclaration: NonNullable<SigmaOptions<N, E, G, NS, ES, GS, P>["styles"]> | null = null;
+  private stylesDeclaration!: NonNullable<SigmaOptions<N, E, G, NS, ES, GS, P>["styles"]>;
   // Node and edge styles, compiled once from stylesDeclaration
   private nodeStyle!: CompiledStyle<NodeDisplayData>;
   private edgeStyle!: CompiledStyle<EdgeDisplayData>;
@@ -324,58 +324,22 @@ export default class Sigma<
       customGraphState,
     );
 
-    // Store primitives and styles declarations for v4 API
-    // Use DEFAULT_STYLES when styles not provided, merging at nodes/edges level
     const resolvedPrimitives = primitives ?? DEFAULT_PRIMITIVES;
-    this.stylesDeclaration = styles
-      ? ({
-          nodes: styles.nodes ?? DEFAULT_STYLES.nodes,
-          edges: styles.edges ?? DEFAULT_STYLES.edges,
-          stage: styles.stage,
-        } as NonNullable<SigmaOptions<N, E, G, NS, ES, GS, P>["styles"]>)
-      : (DEFAULT_STYLES as unknown as NonNullable<SigmaOptions<N, E, G, NS, ES, GS, P>["styles"]>);
 
     // Store reducers
     this.nodeReducer = nodeReducer ?? null;
     this.edgeReducer = edgeReducer ?? null;
 
-    this.nodeStyle = compileNodeStyle(this.stylesDeclaration!.nodes as Record<string, unknown>);
-    this.edgeStyle = compileEdgeStyle(this.stylesDeclaration!.edges as Record<string, unknown>);
-
-    // Analyze style declarations for dependency level and position attribute names.
-    // Reducers are opaque functions that receive state, so force "graph-state".
-    const nodeStyleAnalysis = analyzeStyleDeclaration(this.stylesDeclaration!.nodes as Record<string, unknown>);
-    if (this.nodeReducer) nodeStyleAnalysis.dependency = "graph-state";
-    this.edgeStyleAnalysis = analyzeStyleDeclaration(this.stylesDeclaration!.edges as Record<string, unknown>);
-    if (this.edgeReducer) this.edgeStyleAnalysis.dependency = "graph-state";
-
-    // Initial stage style evaluation
-    if (this.stylesDeclaration!.stage) {
-      this.resolvedStageStyle = evaluateStageStyle(
-        this.stylesDeclaration!.stage as Record<string, unknown> | Record<string, unknown>[],
-        this.stateManager.graphState,
-      );
-    }
-
     // Resolving settings
     const resolvedSettings = resolveSettings(settings);
 
+    // Cache resolved depth layers (never changes after construction)
+    this.depthLayers = resolvedPrimitives.depthLayers ?? [...DEFAULT_DEPTH_LAYERS];
+
     // Validating
     validateSettings(resolvedSettings);
-    if (resolvedSettings.enableNodeDrag) {
-      const { xAttribute, yAttribute } = nodeStyleAnalysis;
-      if (
-        (!xAttribute || !yAttribute) &&
-        !resolvedSettings.dragPositionToAttributes &&
-        !resolvedSettings.setNodeDragPosition
-      ) {
-        throw new Error(
-          "Sigma: `enableNodeDrag` is true but position attribute names could not be inferred from styles. " +
-            'Either use attribute bindings for x/y in your node styles (e.g. `x: { attribute: "x" }`), ' +
-            "or provide a `dragPositionToAttributes` or `setNodeDragPosition` setting.",
-        );
-      }
-    }
+    const nodeStyleAnalysis = this.installStyles(styles, resolvedSettings);
+
     validateGraph(graph);
     if (!(container instanceof HTMLElement)) throw new Error("Sigma: container should be an html element.");
 
@@ -394,18 +358,6 @@ export default class Sigma<
       (event, payload) => (this.emit as (event: string, payload: unknown) => void)(event, payload),
     );
 
-    // Cache resolved depth layers (never changes after construction)
-    this.depthLayers = resolvedPrimitives.depthLayers ?? [...DEFAULT_DEPTH_LAYERS];
-
-    if (!styles?.nodes && !DEFAULT_NODE_DEPTH_LAYERS.every((layer) => this.depthLayers.includes(layer)))
-      throw new Error(
-        `Sigma: depthLayers must include ${DEFAULT_NODE_DEPTH_LAYERS.join(", ")} for the built-in node styles.`,
-      );
-    if (!styles?.edges && !DEFAULT_EDGE_DEPTH_LAYERS.every((layer) => this.depthLayers.includes(layer)))
-      throw new Error(
-        `Sigma: depthLayers must include ${DEFAULT_EDGE_DEPTH_LAYERS.join(", ")} for the built-in edge styles.`,
-      );
-
     this.nodeBuckets = new DepthBucketCollection(this.depthLayers);
     this.depthLayers.forEach((layer, i) => this.depthLayerIndex.set(layer, i));
 
@@ -420,13 +372,7 @@ export default class Sigma<
     );
     this.container.appendChild(this.mouseLayer);
 
-    // Apply initial stage styles
-    if (this.resolvedStageStyle.background) {
-      this.container.style.backgroundColor = this.resolvedStageStyle.background;
-    }
-    if (this.resolvedStageStyle.cursor) {
-      this.container.style.cursor = this.resolvedStageStyle.cursor;
-    }
+    this.refreshStageStyle();
 
     // Initialize node data texture for sharing position/size/shape data between node and edge programs
     const nodeDataTexture = new NodeDataTexture(this.webGLContext!);
@@ -2576,18 +2522,64 @@ export default class Sigma<
   }
 
   /**
+   * Compile, validate, and store a styles declaration. Throws before storing
+   * anything, so an invalid declaration leaves the current styles in place.
+   * Returns the node style analysis, that the caller stores in internals.
+   */
+  private installStyles(styles: SigmaOptions<N, E, G, NS, ES, GS, P>["styles"], settings: Settings): StyleAnalysis {
+    const declaration = {
+      nodes: styles?.nodes ?? DEFAULT_STYLES.nodes,
+      edges: styles?.edges ?? DEFAULT_STYLES.edges,
+      stage: styles?.stage,
+    };
+
+    const nodeStyle = compileNodeStyle(declaration.nodes);
+    const edgeStyle = compileEdgeStyle(declaration.edges);
+
+    // Analyze style declarations for dependency level and position attribute names.
+    // Reducers are opaque functions that receive state, so force "graph-state".
+    const nodeStyleAnalysis = analyzeStyleDeclaration(declaration.nodes);
+    if (this.nodeReducer) nodeStyleAnalysis.dependency = "graph-state";
+    const edgeStyleAnalysis = analyzeStyleDeclaration(declaration.edges);
+    if (this.edgeReducer) edgeStyleAnalysis.dependency = "graph-state";
+
+    if (settings.enableNodeDrag) {
+      const { xAttribute, yAttribute } = nodeStyleAnalysis;
+      if ((!xAttribute || !yAttribute) && !settings.dragPositionToAttributes && !settings.setNodeDragPosition) {
+        throw new Error(
+          "Sigma: `enableNodeDrag` is true but position attribute names could not be inferred from styles. " +
+            'Either use attribute bindings for x/y in your node styles (e.g. `x: { attribute: "x" }`), ' +
+            "or provide a `dragPositionToAttributes` or `setNodeDragPosition` setting.",
+        );
+      }
+    }
+    if (!styles?.nodes && !DEFAULT_NODE_DEPTH_LAYERS.every((layer) => this.depthLayers.includes(layer)))
+      throw new Error(
+        `Sigma: depthLayers must include ${DEFAULT_NODE_DEPTH_LAYERS.join(", ")} for the built-in node styles.`,
+      );
+    if (!styles?.edges && !DEFAULT_EDGE_DEPTH_LAYERS.every((layer) => this.depthLayers.includes(layer)))
+      throw new Error(
+        `Sigma: depthLayers must include ${DEFAULT_EDGE_DEPTH_LAYERS.join(", ")} for the built-in edge styles.`,
+      );
+
+    // Defaults are typed for base attributes and depth layers, checked above at runtime
+    this.stylesDeclaration = declaration as NonNullable<SigmaOptions<N, E, G, NS, ES, GS, P>["styles"]>;
+    this.nodeStyle = nodeStyle;
+    this.edgeStyle = edgeStyle;
+    this.edgeStyleAnalysis = edgeStyleAnalysis;
+    return nodeStyleAnalysis;
+  }
+
+  /**
    * Re-evaluate stage styles and apply them to the container.
    */
   private refreshStageStyle(): void {
-    this.resolvedStageStyle = evaluateStageStyle(
-      this.stylesDeclaration!.stage as Record<string, unknown> | Record<string, unknown>[],
-      this.stateManager.graphState,
-    );
+    const previousBackground = this.resolvedStageStyle.background;
+    this.resolvedStageStyle = evaluateStageStyle(this.stylesDeclaration.stage, this.stateManager.graphState);
 
-    // Apply background
-    if (this.resolvedStageStyle.background !== undefined) {
-      this.container.style.backgroundColor = this.resolvedStageStyle.background;
-    }
+    // Only touch the background sigma set, to keep the container's own CSS otherwise
+    const { background } = this.resolvedStageStyle;
+    if (background !== previousBackground) this.container.style.backgroundColor = background ?? "";
 
     // Apply cursor (respecting hovered item override)
     this.updateContainerCursor();
@@ -2631,8 +2623,9 @@ export default class Sigma<
   }
 
   /**
-   * Method returning a copy of the styles declaration, as resolved at
-   * construction (i.e. with the defaults applied when none was given).
+   * Method returning a copy of the current styles declaration, as resolved
+   * at construction or by `setStyles` (i.e. with the defaults applied when
+   * none was given).
    *
    * The copy is shallow: the rules it points to are the renderer's own, and
    * must be treated as read-only. Build new arrays and objects rather than
@@ -2641,7 +2634,27 @@ export default class Sigma<
    * @return {StylesDeclaration} A copy of the styles declaration.
    */
   getStyles(): NonNullable<SigmaOptions<N, E, G, NS, ES, GS, P>["styles"]> {
-    return { ...this.stylesDeclaration! };
+    return { ...this.stylesDeclaration };
+  }
+
+  /**
+   * Method replacing the styles declaration, then reprocessing all nodes and
+   * edges. Missing `nodes` or `edges` fall back to the defaults, as in the
+   * constructor. Throws, and keeps the current styles, on an invalid
+   * declaration.
+   *
+   * This recompiles the styles and refreshes the whole graph: for looks that
+   * change with interaction or app state, prefer state-based rules
+   * (`whenState`, graph state).
+   *
+   * @param  {StylesDeclaration} styles - The new styles declaration.
+   * @return {Sigma}
+   */
+  setStyles(styles: NonNullable<SigmaOptions<N, E, G, NS, ES, GS, P>["styles"]>): this {
+    this.internals.nodeStyleAnalysis = this.installStyles(styles, this.internals.settings);
+    this.refreshStageStyle();
+    this.refresh();
+    return this;
   }
 
   /**
@@ -2823,7 +2836,7 @@ export default class Sigma<
     }
 
     // Stage styles
-    if (this.stateManager.graphStateChanged && this.stylesDeclaration?.stage) {
+    if (this.stateManager.graphStateChanged && this.stylesDeclaration.stage) {
       this.refreshStageStyle();
     }
 
