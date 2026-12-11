@@ -144,4 +144,13 @@ describe("Edge label sizes", () => {
     const large = measureEdgeLabelWidth({ labelSize: 24, fontSizeMode: "fixed", cameraRatio: 1 });
     expect(large / small).toBeCloseTo(2, 0);
   });
+
+  // Scaled labels render at labelSize / zoomToSizeRatioFunction(ratio) pixels,
+  // and the default zoom function is Math.sqrt.
+  test.each([1, 2])("they should follow the zoom in scaled mode (camera ratio %d)", (cameraRatio) => {
+    const fixed = measureEdgeLabelWidth({ labelSize: 24, fontSizeMode: "fixed", cameraRatio });
+    const scaled = measureEdgeLabelWidth({ labelSize: 24, fontSizeMode: "scaled", cameraRatio });
+    // Pixel rounding on ~60px wide labels stays well under 10%.
+    expect(Math.abs(scaled / fixed - 1 / Math.sqrt(cameraRatio))).toBeLessThan(0.1);
+  });
 });
