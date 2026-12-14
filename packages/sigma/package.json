@@ -20,7 +20,7 @@
     "build-bundle": "vite build",
     "check": "tsc --noEmit",
     "test": "vitest run",
-    "prepublishOnly": "cp ../../README.md ."
+    "prepublishOnly": "cp ../../README.md ../../LICENSE.txt ."
   },
   "repository": {
     "type": "git",

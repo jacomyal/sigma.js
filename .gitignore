@@ -12,3 +12,6 @@ __screenshots__
 # Playwright test artifacts (reports, results)
 test-results
 playwright-report
+
+# Copied into packages before publishing
+packages/*/LICENSE.txt

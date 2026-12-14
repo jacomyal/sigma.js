@@ -30,7 +30,8 @@
   "license": "MIT",
   "scripts": {
     "check": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepublishOnly": "cp ../../LICENSE.txt ."
   },
   "preconstruct": {
     "entrypoints": [
