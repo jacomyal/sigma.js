@@ -66,7 +66,7 @@ export function packItemsOnPage(
     const rowY = wraps ? y + rowHeight : y;
 
     // Skip items that can never fit this page
-    if (w > canvasW || h > canvasH || rowY + h > canvasH) {
+    if (w > canvasW || rowY + h > canvasH) {
       remaining.push(item);
       continue;
     }
