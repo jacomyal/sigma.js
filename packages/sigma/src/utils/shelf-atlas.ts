@@ -62,14 +62,17 @@ export function packItemsOnPage(
     const w = item.width + margin;
     const h = item.height + margin;
 
+    const wraps = x + w > canvasW;
+    const rowY = wraps ? y + rowHeight : y;
+
     // Skip items that can never fit this page
-    if (w > canvasW || h > canvasH || (x + w > canvasW && y + rowHeight + h > canvasH)) {
+    if (w > canvasW || h > canvasH || rowY + h > canvasH) {
       remaining.push(item);
       continue;
     }
 
     // Move to next row if current item doesn't fit horizontally
-    if (x + w > canvasW) {
+    if (wraps) {
       maxRowWidth = Math.max(maxRowWidth, x);
       x = 0;
       y += rowHeight;
