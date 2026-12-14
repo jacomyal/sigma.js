@@ -1,5 +1,12 @@
 # sigma.js - changelog:
 
+## 4.1.1
+
+### Bug fixes
+
+- [#1569](https://github.com/jacomyal/sigma.js/pull/1569) - Fixes label attachments overflowing the bottom of their
+  atlas: they are now skipped, with the overflow warning
+
 ## 4.1.0
 
 ### Behavior changes
