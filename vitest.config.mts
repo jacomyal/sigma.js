@@ -24,12 +24,14 @@ const TYPE_PACKAGES = ["sigma", "node-image", "node-border", "node-piechart"];
 export default defineConfig({
   test: {
     projects: [
-      ...UNIT_PACKAGES.map((pkg) =>
+      ...UNIT_PACKAGES.map((pkg, i) =>
         defineProject({
           test: {
             name: pkg,
             root: `packages/${pkg}`,
             include: ["src/**/*.test.ts"],
+            // Run one browser at a time: parallel software WebGL saturates the CPU
+            sequence: { groupOrder: i },
             browser: {
               enabled: true,
               provider: playwright(),
