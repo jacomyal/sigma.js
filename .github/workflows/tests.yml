@@ -1,6 +1,10 @@
 name: Tests
 
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  # Also run by the Publish workflow
+  workflow_call:
 
 jobs:
   tests:
@@ -40,9 +44,8 @@ jobs:
         run: npx playwright install --with-deps
         if: steps.playwright-cache.outputs.cache-hit != 'true'
 
-      - name: Check for linting errors
-        continue-on-error: true
-        run: npm run lint
+      - name: Run checks (lint, peer dependencies, types)
+        run: npm run check
 
       - name: Run unit tests
         run: npm run test:unit -- --reporter=default --reporter=github-actions

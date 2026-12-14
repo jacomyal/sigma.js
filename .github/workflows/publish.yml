@@ -5,12 +5,18 @@ on: workflow_dispatch
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
   publish:
+    needs: tests
     timeout-minutes: 60
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,18 +31,6 @@ jobs:
 
       - name: Compile all packages
         run: npm run build
-
-      - name: Install Playwright Browsers
-        run: npx playwright install --with-deps
-
-      - name: Check for linting errors
-        run: npm run lint
-
-      - name: Check peer dependencies
-        run: npm run check:peers
-
-      - name: Run tests
-        run: npm run test
 
       - name: Stage unpublished versions
         run: |
