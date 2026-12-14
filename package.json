@@ -19,10 +19,9 @@
     "test:e2e": "npm run test:e2e --workspace=@sigma/browser-tests",
     "start": "preconstruct dev && npm run start --workspace=@sigma/website",
     "createPackage": "ts-node bin/create-package.ts",
+    "bump": "npx lerna@10 version",
     "postinstall": "preconstruct dev",
-    "postpublish": "preconstruct dev",
-    "website:build": "npm run build --workspace=@sigma/website",
-    "prepublishOnly": "npm run test && npm run build && npm run lint"
+    "website:build": "npm run build --workspace=@sigma/website"
   },
   "devDependencies": {
     "@babel/core": "^7.29.7",

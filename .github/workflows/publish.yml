@@ -1,0 +1,56 @@
+name: Publish
+
+# Stages new package versions on npm. A maintainer approves them by hand.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    timeout-minutes: 60
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Compile all packages
+        run: npm run build
+
+      - name: Install Playwright Browsers
+        run: npx playwright install --with-deps
+
+      - name: Check for linting errors
+        run: npm run lint
+
+      - name: Check peer dependencies
+        run: npm run check:peers
+
+      - name: Run tests
+        run: npm run test
+
+      - name: Stage unpublished versions
+        run: |
+          for manifest in packages/*/package.json; do
+            name=$(node -p "require('./$manifest').name")
+            version=$(node -p "require('./$manifest').version")
+            if [ "$(node -p "require('./$manifest').private === true")" = "true" ]; then
+              continue
+            fi
+            # Empty when the version is not on npm yet
+            if [ -n "$(npm view "$name@$version" version 2>/dev/null)" ]; then
+              echo "$name@$version is already published"
+              continue
+            fi
+            echo "Staging $name@$version"
+            npm stage publish -w "$name"
+          done
