@@ -37,15 +37,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Run checks (lint, peer dependencies, types)
+        run: npm run check
+
       - name: Compile all packages
         run: npm run build
 
       - name: Install Playwright Browsers
         run: npx playwright install --with-deps
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-
-      - name: Run checks (lint, peer dependencies, types)
-        run: npm run check
 
       - name: Run unit tests
         run: npm run test:unit -- --reporter=default --reporter=github-actions
