@@ -161,6 +161,11 @@
 .homepage .why-sigma .card p a {
   color: var(--text-muted);
 }
+.homepage .why-sigma .compare {
+  margin: 2em 0 0;
+  text-align: center;
+  color: var(--text-muted);
+}
 
 /**
  * IN THE WILD:

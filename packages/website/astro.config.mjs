@@ -120,7 +120,11 @@ export default defineConfig({
     starlight({
       plugins: [
         starlightLinksValidator({
-          exclude: ({ link }) => link.includes("/api/") || link.startsWith("/embed/"),
+          exclude: ({ link }) =>
+            link.includes("/api/") ||
+            link.startsWith("/embed/") ||
+            // These anchors come from a component, which the validator does not read:
+            link.startsWith("/compare/feature-comparison/#"),
         }),
         ...(isDev
           ? []
@@ -269,6 +273,14 @@ export default defineConfig({
             { slug: "reference/primitives-schema" },
             { slug: "reference/state-flags" },
             { slug: "reference/browser-bundle" },
+          ],
+        },
+        {
+          label: "Comparisons",
+          items: [
+            { slug: "compare", label: "Overview" },
+            { slug: "compare/feature-comparison" },
+            { slug: "compare/live-comparison" },
           ],
         },
         {

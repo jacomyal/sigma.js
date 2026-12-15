@@ -1,0 +1,38 @@
+---
+/**
+ * Renders a short rich text: plain strings, links, and footnote calls.
+ */
+// Text, [text, URL], or a footnote call:
+export type Part = string | [string, string] | { note: number };
+
+interface Props {
+  parts: Part[];
+}
+
+const { parts } = Astro.props;
+---
+
+{
+  parts.map((part) =>
+    typeof part === "string" ? (
+      part
+    ) : "note" in part ? (
+      <sup>
+        <a id={`note-ref-${part.note}`} href={`#note-${part.note}`} aria-label={`Note ${part.note}`}>
+          {part.note}
+        </a>
+      </sup>
+    ) : (
+      <a href={part[1]}>{part[0]}</a>
+    ),
+  )
+}
+
+<style>
+  sup a {
+    margin-left: 0.125em;
+    color: var(--sl-color-text-accent);
+    text-decoration: none;
+    scroll-margin-top: calc(var(--sl-nav-height) + 4rem);
+  }
+</style>

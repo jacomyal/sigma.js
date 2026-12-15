@@ -1,0 +1,603 @@
+---
+/**
+ * The feature comparison of graph libraries: one table, one card per library,
+ * then notes. All facts live in LIBRARIES below, with a link to their source
+ * whenever possible.
+ */
+import { Icon } from "astro-icon/components";
+
+import Parts, { type Part } from "./Parts.astro";
+
+type Row =
+  | "license"
+  | "rendering"
+  | "styling"
+  | "labels"
+  | "edges"
+  | "maps"
+  | "layouts"
+  | "groups"
+  | "algorithms"
+  | "threeD"
+  | "touch"
+  | "scale"
+  | "bundle";
+
+interface Library {
+  id: string;
+  name: string;
+  // What the library is, in a few words, for the table's first row:
+  tagline: string;
+  links: { website?: string; docs?: string; github: string; npm: string };
+  cells: Record<Row, Part[]>;
+  // A card below the table. sigma's own comes first, set apart:
+  card: {
+    summary: Part[];
+    points: Part[][];
+    // For libraries in the live comparison:
+    live?: boolean;
+  };
+}
+
+const LINKS = {
+  website: { label: "Website", icon: "ph:globe-bold" },
+  docs: { label: "Docs", icon: "ph:book-open-bold" },
+  github: { label: "GitHub", icon: "ph:github-logo-bold" },
+  npm: { label: "npm", icon: "ph:package-bold" },
+} as const;
+
+// Versions this page was checked with. Update them along with the facts:
+const VERSIONS = {
+  sigma: "4.1.1",
+  "@cosmos.gl/graph": "3.6.1",
+  "@cosmograph/cosmograph": "2.6.1",
+  cytoscape: "3.35.1",
+  "@antv/g6": "5.1.1",
+  "force-graph": "1.52.1",
+  "vis-network": "10.1.7",
+};
+const npm = (name: string) => `https://www.npmjs.com/package/${name}`;
+const bundle = (name: keyof typeof VERSIONS) => `https://bundlephobia.com/package/${name}@${VERSIONS[name]}`;
+const CYTOSCAPE_DOCS = "https://js.cytoscape.org/";
+const VIS_DOCS = "https://visjs.github.io/vis-network/docs/network/";
+const GRAPHOLOGY_LIBRARY = "https://graphology.github.io/standard-library/";
+const PINCH = "Pan, pinch zoom";
+
+// Footnotes, numbered in their order on the page. The page's intro calls the first two:
+const NOTES = {
+  openSource: [
+    "cosmos.gl is open source, under the ",
+    ["MIT license", "https://github.com/cosmosgl/graph"],
+    ". But labels, 3D and UI components come with ",
+    ["Cosmograph", npm("@cosmograph/cosmograph")],
+    ", from the same authors. Its recent versions run on ",
+    ["their own variant of the engine", npm("@cosmograph/cosmos")],
+    ", not on the cosmos.gl package. Cosmograph is closed source, under a non-commercial license " +
+      "(CC BY-NC 4.0). The table mentions it where it adds features to cosmos.gl. The live comparison only runs cosmos.gl.",
+  ],
+  versions: [
+    `Checked with sigma ${VERSIONS.sigma}, cosmos.gl ${VERSIONS["@cosmos.gl/graph"]}, ` +
+      `Cosmograph ${VERSIONS["@cosmograph/cosmograph"]}, Cytoscape.js ${VERSIONS.cytoscape}, ` +
+      `G6 ${VERSIONS["@antv/g6"]}, force-graph ${VERSIONS["force-graph"]} and vis-network ${VERSIONS["vis-network"]}.`,
+  ],
+  scale: [
+    "Expected scales are the ones each library states, except for force-graph (the size of its largest example) " +
+      "and G6 (from a study, as it states none).",
+  ],
+  bundle: [
+    "Bundle sizes are minified and gzipped, from Bundlephobia. For peer dependencies, it is the sum of each " +
+      "package's size.",
+  ],
+} satisfies Record<string, Part[]>;
+const note = (key: keyof typeof NOTES) => ({ note: Object.keys(NOTES).indexOf(key) + 1 });
+
+// Rows by group, in the order of the questions readers ask:
+const GROUPS: { title: string; rows: [Row, Part[]][] }[] = [
+  {
+    title: "Rendering",
+    rows: [
+      ["rendering", ["Rendering"]],
+      ["scale", ["Expected scale", note("scale")]],
+      ["threeD", ["3D"]],
+      ["touch", ["Touch"]],
+    ],
+  },
+  {
+    title: "Drawing",
+    rows: [
+      ["styling", ["Custom styling"]],
+      ["labels", ["Labels"]],
+      ["edges", ["Edges"]],
+      ["groups", ["Nested nodes"]],
+    ],
+  },
+  {
+    title: "Tools",
+    rows: [
+      ["layouts", ["Layouts"]],
+      ["algorithms", ["Graph algorithms"]],
+      ["maps", ["Geographic maps"]],
+    ],
+  },
+  {
+    title: "Project",
+    rows: [
+      ["license", ["License"]],
+      ["bundle", ["Bundle size", note("bundle")]],
+    ],
+  },
+];
+
+const LIBRARIES: Library[] = [
+  {
+    id: "sigma",
+    tagline: "WebGL library to explore large, styled networks, with labels and interactions",
+    name: "sigma.js",
+    links: {
+      website: "https://www.sigmajs.org/",
+      github: "https://github.com/jacomyal/sigma.js",
+      npm: npm("sigma"),
+    },
+    cells: {
+      license: ["MIT"],
+      rendering: ["WebGL 2"],
+      styling: [["Declarative styles", "/concepts/styles-and-primitives/"], ", custom shaders"],
+      labels: [["Nodes and edges, on the GPU", "/how-to/labels/styles-positioning/"], ", a few per screen area"],
+      edges: ["Straight, curved, steps, arrows, dashes, gradients, self-loops, parallel edges"],
+      maps: [["Leaflet, MapLibre", "/how-to/layers/map-layers/"]],
+      layouts: ["ForceAtlas 2 on GPU, graphology layouts"],
+      groups: ["No"],
+      algorithms: ["With graphology"],
+      threeD: ["No"],
+      touch: [PINCH, ", two-finger rotation"],
+      scale: [["Hundreds of thousands of nodes and edges", "https://github.com/jacomyal/sigma.js#readme"]],
+      bundle: [["98 kB, plus graphology (13 kB)", bundle("sigma")]],
+    },
+    card: {
+      summary: ["Built to explore large, styled networks, with labels and interactions, rendered on the GPU."],
+      points: [
+        [
+          ["Labels", "/how-to/labels/styles-positioning/"],
+          " for nodes and edges, drawn on the GPU too, a few per screen area so that they stay readable.",
+        ],
+        [
+          ["Declarative styles", "/concepts/styles-and-primitives/"],
+          ": node shapes, borders, images and pie charts (some through ",
+          ["@sigma/node-*", "https://www.npmjs.com/search?q=%40sigma%2Fnode-"],
+          " packages), curved edges, arrows, self-loops and parallel edges.",
+        ],
+        [
+          ["Custom WebGL layers", "/how-to/layers/webgl-layers/"],
+          ", and ",
+          ["geographic maps", "/how-to/layers/map-layers/"],
+          " with Leaflet or MapLibre.",
+        ],
+        [["graphology", GRAPHOLOGY_LIBRARY], " for the data: file formats, metrics, communities and layouts."],
+      ],
+    },
+  },
+  {
+    id: "cosmos",
+    tagline:
+      "GPU force layout and rendering, the open source engine behind Cosmograph, a closed source graph library and app",
+    name: "cosmos.gl",
+    links: {
+      website: "https://cosmosgl.github.io/graph",
+      github: "https://github.com/cosmosgl/graph",
+      npm: npm("@cosmos.gl/graph"),
+    },
+    cells: {
+      license: ["MIT (", ["Cosmograph", npm("@cosmograph/cosmograph")], ": closed source, CC BY-NC 4.0)"],
+      rendering: ["WebGL"],
+      styling: ["Colors, sizes, shapes and images per point; dashes and gradients per link"],
+      labels: ["No (", ["Cosmograph", "https://cosmograph.app/"], ": yes)"],
+      edges: ["Straight or curved, arrows, dashes, gradients"],
+      maps: [["With deck.gl", npm("@cosmos.gl/deck-layers")]],
+      layouts: ["Force simulation on GPU"],
+      groups: ["No"],
+      algorithms: ["No"],
+      threeD: ["No (", ["Cosmograph", "https://cosmograph.app/docs-lib/"], ": yes)"],
+      touch: [PINCH],
+      scale: [["Hundreds of thousands of points and links", "https://github.com/cosmosgl/graph#readme"]],
+      bundle: [["139 kB", bundle("@cosmos.gl/graph")], ", plus 142 kB of peer dependencies"],
+    },
+    card: {
+      summary: [
+        "Runs its force simulation and its rendering on the GPU. It is the open source engine behind ",
+        ["Cosmograph", "https://cosmograph.app/"],
+        ", which now ships its own variant.",
+      ],
+      points: [
+        [
+          "Once loaded, it renders at about the same speed as sigma.js in our ",
+          ["live comparison", "/compare/live-comparison/"],
+          ".",
+        ],
+        [
+          "Many features come with Cosmograph only: labels, 3D, data tools (it embeds DuckDB) and UI components. ",
+          "Cosmograph is closed source, under ",
+          ["CC BY-NC 4.0", npm("@cosmograph/cosmograph")],
+          ": commercial use needs a license from its authors. cosmos.gl alone is MIT.",
+        ],
+      ],
+      live: true,
+    },
+  },
+  {
+    id: "cytoscape",
+    tagline: "Graph theory library with a renderer",
+    name: "Cytoscape.js",
+    links: {
+      website: CYTOSCAPE_DOCS,
+      github: "https://github.com/cytoscape/cytoscape.js",
+      npm: npm("cytoscape"),
+    },
+    cells: {
+      license: ["MIT"],
+      rendering: ["Canvas, ", ["WebGL (experimental)", "https://blog.js.cytoscape.org/2025/01/13/webgl-preview/"]],
+      styling: [["CSS-like stylesheets", `${CYTOSCAPE_DOCS}#style`]],
+      labels: [["Nodes and edges", `${CYTOSCAPE_DOCS}#style`]],
+      edges: [["Many curve styles, arrows, dashes, self-loops", `${CYTOSCAPE_DOCS}#style`]],
+      maps: ["Extensions (", ["Leaflet", npm("cytoscape-leaf")], ", ", ["Mapbox GL", npm("cytoscape-mapbox-gl")], ")"],
+      layouts: [
+        ["Breadth-first, circle, CoSE...", `${CYTOSCAPE_DOCS}#layouts`],
+        ", ",
+        ["extensions", `${CYTOSCAPE_DOCS}#extensions`],
+      ],
+      groups: [["Compound nodes", `${CYTOSCAPE_DOCS}#notation/compound-nodes`]],
+      algorithms: [["Built in", `${CYTOSCAPE_DOCS}#collection/algorithms`]],
+      threeD: ["No"],
+      touch: [PINCH],
+      scale: [
+        [
+          "Thousands of nodes, tens of thousands of edges (WebGL)",
+          "https://blog.js.cytoscape.org/2025/01/13/webgl-preview/",
+        ],
+      ],
+      bundle: [["139 kB", bundle("cytoscape")]],
+    },
+    card: {
+      summary: ["A graph theory library with a renderer."],
+      points: [
+        [["Compound nodes", `${CYTOSCAPE_DOCS}#notation/compound-nodes`], ": nodes nested in other nodes."],
+        [
+          ["Graph algorithms", `${CYTOSCAPE_DOCS}#collection/algorithms`],
+          " in its own API: shortest paths, centralities, clustering...",
+        ],
+      ],
+    },
+  },
+  {
+    id: "g6",
+    tagline: "AntV's graph visualization framework, with UI plugins",
+    name: "G6",
+    links: {
+      website: "https://g6.antv.antgroup.com/",
+      github: "https://github.com/antvis/G6",
+      npm: npm("@antv/g6"),
+    },
+    cells: {
+      license: ["MIT"],
+      rendering: ["Canvas, SVG, WebGL"],
+      styling: ["Styles per state, custom node types"],
+      labels: ["Nodes and edges, with a behavior that hides overlapping ones"],
+      edges: ["Lines, polylines, curves, arrows, self-loops, bundling"],
+      maps: ["No"],
+      layouts: ["Force, ForceAtlas 2, dagre, trees..."],
+      groups: ["Combos"],
+      algorithms: [["With @antv/algorithm", npm("@antv/algorithm")]],
+      threeD: [["Extension", "https://g6.antv.antgroup.com/en/examples/feature/default/3d-massive/"]],
+      touch: [PINCH],
+      scale: [
+        ["About a thousand nodes, during layout (2025 study, on G6 4)", "https://doi.org/10.1186/s42492-025-00193-y"],
+      ],
+      bundle: [["400 kB", bundle("@antv/g6")]],
+    },
+    card: {
+      summary: ["AntV's graph visualization framework."],
+      points: [
+        ["Combos (groups of nodes) and tree graphs, with dedicated layouts."],
+        ["Many layouts, from force-directed ones to dagre, radial or concentric."],
+        ["UI plugins: minimap, tooltips, toolbar, legend, timebar, history, context menu..."],
+      ],
+    },
+  },
+  {
+    id: "force-graph",
+    tagline: "Small Canvas graph component, laid out by d3-force",
+    name: "force-graph",
+    links: {
+      github: "https://github.com/vasturiano/force-graph",
+      npm: npm("force-graph"),
+    },
+    cells: {
+      license: ["MIT"],
+      rendering: ["Canvas"],
+      styling: ["Accessors, custom Canvas drawing"],
+      labels: ["Tooltips; other labels drawn by hand on the Canvas"],
+      edges: ["Straight or curved, arrows, dashes, moving particles"],
+      maps: ["No"],
+      layouts: ["d3-force, DAG modes"],
+      groups: ["No"],
+      algorithms: ["No"],
+      threeD: [["With 3d-force-graph", "https://github.com/vasturiano/3d-force-graph"]],
+      touch: [PINCH],
+      scale: [["6k nodes, 68k links (example)", "https://vasturiano.github.io/force-graph/example/large-graph/"]],
+      bundle: [["77 kB", bundle("force-graph")]],
+    },
+    card: {
+      summary: ["Draws a graph on a Canvas, laid out by d3-force."],
+      points: [
+        ["A small API, that runs the layout for you."],
+        ["DAG modes, to lay out directed acyclic graphs along an axis."],
+        [
+          "3D and React versions by the same author: ",
+          ["3d-force-graph", "https://github.com/vasturiano/3d-force-graph"],
+          ", ",
+          ["react-force-graph", "https://github.com/vasturiano/react-force-graph"],
+          ".",
+        ],
+      ],
+    },
+  },
+  {
+    id: "vis-network",
+    tagline: "Canvas networks with a physics simulation",
+    name: "vis-network",
+    links: {
+      docs: VIS_DOCS,
+      github: "https://github.com/visjs/vis-network",
+      npm: npm("vis-network"),
+    },
+    cells: {
+      license: ["Apache-2.0 or MIT"],
+      rendering: ["Canvas"],
+      styling: ["Options, ", ["custom shapes", `${VIS_DOCS}nodes.html`]],
+      labels: ["Nodes and edges"],
+      edges: ["Curves, arrows, dashes, self-loops"],
+      maps: ["No"],
+      layouts: ["Physics, hierarchical"],
+      groups: ["Clustering"],
+      algorithms: ["No"],
+      threeD: ["No"],
+      touch: [PINCH],
+      scale: [["A few thousand nodes and edges", VIS_DOCS]],
+      bundle: [["118 kB", bundle("vis-network")], ", plus 96 kB of peer dependencies"],
+    },
+    card: {
+      summary: ["Draws networks on a Canvas, with a physics simulation."],
+      points: [
+        ["A hierarchical layout, and several physics solvers."],
+        ["Clustering, to collapse parts of the graph."],
+        ["A built-in editing mode, and an import of Gephi's JSON exports."],
+      ],
+    },
+  },
+];
+---
+
+<table class="comparison-table">
+  <thead>
+    <tr>
+      <td></td>
+      {
+        LIBRARIES.map(({ id, name }) => (
+          <th scope="col" class:list={{ "comparison-sigma": id === "sigma" }}>
+            <a href={`#${id}`}>
+              {name}
+              <Icon name="ph:arrow-down-bold" class="comparison-icon" aria-hidden="true" />
+            </a>
+          </th>
+        ))
+      }
+    </tr>
+  </thead>
+  <tbody>
+    <tr class="comparison-tagline">
+      <th scope="row">In short</th>
+      {LIBRARIES.map(({ id, tagline }) => <td class:list={{ "comparison-sigma": id === "sigma" }}>{tagline}</td>)}
+    </tr>
+  </tbody>
+  {
+    GROUPS.map(({ title, rows }) => (
+      <tbody>
+        <tr class="comparison-group">
+          <th scope="rowgroup" colspan={LIBRARIES.length + 1}>
+            {title}
+          </th>
+        </tr>
+        {rows.map(([row, label]) => (
+          <tr>
+            <th scope="row">
+              <Parts parts={label} />
+            </th>
+            {LIBRARIES.map(({ id, cells }) => (
+              <td class:list={{ "comparison-sigma": id === "sigma" }}>
+                <Parts parts={cells[row]} />
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    ))
+  }
+</table>
+
+<p class="comparison-summary">
+  In short: sigma.js is a 2D rendering engine for large, styled networks, with labels and interactions. Other libraries
+  fit better for small graphs with simple needs, apps full of other charts, 3D, or grouping and ungrouping nodes.
+</p>
+
+<h2 id="library-by-library">Library by library</h2>
+
+<div class="comparison-cards not-content">
+  {
+    LIBRARIES.map(({ id, name, links, card: { summary, points, live } }) => (
+      <section class:list={["comparison-card", { "comparison-card-sigma": id === "sigma" }]} id={id}>
+        <h3>{name}</h3>
+        <p>
+          <Parts parts={summary} />
+        </p>
+        <ul>
+          {points.map((point) => (
+            <li>
+              <Parts parts={point} />
+            </li>
+          ))}
+        </ul>
+        <p class="comparison-links">
+          {(Object.keys(LINKS) as (keyof typeof LINKS)[])
+            .filter((kind) => links[kind])
+            .map((kind) => (
+              <a href={links[kind]} aria-label={`${name} ${LINKS[kind].label}`} title={`${name} ${LINKS[kind].label}`}>
+                <Icon name={LINKS[kind].icon} class="comparison-icon" aria-hidden="true" />
+              </a>
+            ))}
+          {live && (
+            <a class="comparison-live" href="/compare/live-comparison/">
+              <Icon name="ph:play-bold" class="comparison-icon" aria-hidden="true" />
+              Live comparison of sigma.js and {name}
+            </a>
+          )}
+        </p>
+      </section>
+    ))
+  }
+</div>
+
+<h2 id="notes">Notes</h2>
+
+<ol class="comparison-notes">
+  {
+    Object.values(NOTES).map((parts: Part[], i) => (
+      <li id={`note-${i + 1}`}>
+        <Parts parts={parts} />{" "}
+        <a href={`#note-ref-${i + 1}`} aria-label={`Back to note ${i + 1}`}>
+          <Icon name="ph:arrow-up-bold" class="comparison-icon" aria-hidden="true" />
+        </a>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  .comparison-table {
+    margin-top: 3rem;
+  }
+  .comparison-table :is(th, td) {
+    border-bottom-color: var(--sl-color-hairline);
+  }
+  .comparison-table th[scope="row"],
+  .comparison-table thead a {
+    white-space: nowrap;
+  }
+  .comparison-table th[scope="row"] {
+    font-weight: 600;
+  }
+  .comparison-table .comparison-sigma {
+    background: var(--sl-color-bg-nav);
+  }
+  /* Links in the text color, so that they do not outshine the content */
+  .comparison-table :global(:not(sup) > a) {
+    color: inherit;
+    text-decoration-color: var(--sl-color-gray-4);
+    text-underline-offset: 0.2em;
+  }
+  .comparison-table thead a {
+    text-decoration: none;
+  }
+  .comparison-table :global(:not(sup) > a:hover) {
+    color: var(--sl-color-text-accent);
+    text-decoration-color: currentColor;
+  }
+  .comparison-tagline td {
+    font-style: italic;
+  }
+  .comparison-group th {
+    padding-top: 1.5rem;
+    color: var(--sl-color-text-accent);
+    font-size: var(--sl-text-sm);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  /* Wide screens: no inner scroll, so that the header can stick under the page's */
+  @media (min-width: 72rem) {
+    .comparison-table {
+      display: table;
+      overflow: visible;
+    }
+    .comparison-table thead :is(th, td) {
+      position: sticky;
+      top: var(--sl-nav-height);
+      z-index: 1;
+      background: var(--sl-color-bg);
+    }
+    .comparison-table thead .comparison-sigma {
+      background: var(--sl-color-bg-nav);
+    }
+  }
+  .comparison-icon {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.125em;
+  }
+  .comparison-table thead .comparison-icon {
+    margin-left: 0.25em;
+    color: var(--sl-color-gray-3);
+  }
+  .comparison-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+    gap: 0.75rem;
+  }
+  .comparison-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--sl-color-gray-5);
+    scroll-margin-top: calc(var(--sl-nav-height) + 1rem);
+  }
+  .comparison-card h3 {
+    margin: 0;
+    font-size: var(--sl-text-h4);
+  }
+  /* sigma's own card: same size, set apart without standing out */
+  .comparison-card-sigma {
+    border-left: 4px solid var(--sl-color-text-accent);
+    background: var(--sl-color-bg-nav);
+  }
+  /* Same as content links, which "not-content" leaves out: */
+  .comparison-card :global(a) {
+    color: var(--sl-color-text-accent);
+  }
+  .comparison-card p,
+  .comparison-card ul {
+    margin: 0;
+  }
+  .comparison-card ul {
+    padding-left: 1.25rem;
+  }
+  .comparison-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    /* Bottom of the card; beats the margin reset above */
+    margin-top: auto !important;
+    padding-top: 0.5rem;
+    font-size: var(--sl-text-sm);
+  }
+  .comparison-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  .comparison-summary,
+  .comparison-notes {
+    max-width: 45rem;
+  }
+  .comparison-notes li {
+    scroll-margin-top: calc(var(--sl-nav-height) + 4rem);
+  }
+</style>

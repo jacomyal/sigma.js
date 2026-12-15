@@ -1,0 +1,66 @@
+---
+title: Live comparison with cosmos.gl
+sidebar:
+  label: Live comparison
+description:
+  Run sigma.js and cosmos.gl side by side in your browser, on the same real-world graphs (up to 2M edges), with their GPU
+  force layouts.
+tableOfContents: false
+---
+
+import { DATASETS } from "../../../../scripts/datasets.mjs";
+import Comparison from "../../../components/Comparison.astro";
+
+See how large graphs run on your own machine, with two open source libraries made for them:
+[sigma.js](/compare/feature-comparison/#sigma) and [cosmos.gl](/compare/feature-comparison/#cosmos). Pick a real-world
+graph and a mode, then **Apply**. The URL keeps your choice.
+
+Both draw graphs and run force layouts on the GPU, but they have different strengths. Sigma.js focuses on labels, styles
+and interactions. cosmos.gl focuses on its force simulation.
+
+<div class="wide">
+  <Comparison />
+</div>
+
+## How it works
+
+The [overview](/compare/) explains how libraries are picked and compared. Here are the details.
+
+- Both libraries render the same graph, with the same positions and colors, computed beforehand with
+  [graphology](https://graphology.github.io/) (sigma's sibling project): Louvain communities, and a circle packing of
+  these communities.
+- In both, node sizes follow PageRank. But each library scales them its own way, so they differ on screen.
+- Three modes, each one adding to the previous one:
+  - **Performance**: no hover highlight, no node dragging, no labels.
+  - **Interactions**: hovering a node highlights its neighbors, nodes can be dragged, and the hovered node and its
+    neighbors show their labels. Sigma.js picks the other labels to show, a few per screen area. cosmos.gl has no
+    labels.
+  - **Styles**: node borders, curved edges and arrows. Libraries draw them their own way, so scenes differ a bit.
+- Only the performance mode draws the same things in both libraries, as cosmos.gl has no labels. The other modes are
+  there to explore, not to compare speeds.
+- Each view shows the time to its first drawn frame. Views load one after the other, so that these times stay separate.
+- The frame rate is the page's, shared by both views. To compare layouts, play them one at a time. It is capped by the
+  display (usually 60 or 120 Hz).
+- The force layouts differ, so they give different results.
+- The notes under each view sum up the library's settings, and what it lacks.
+
+## Datasets
+
+Graphs come from the [Stanford SNAP collection](https://snap.stanford.edu/data/). Each page describes the dataset and
+the papers to cite. There are no trees, as force layouts are not the right tool for them.
+
+<ul>
+  {Object.values(DATASETS).map(({ label, file }) => (
+    <li>
+      <a href={`https://snap.stanford.edu/data/${file.replace(".txt.gz", ".html")}`}>{label}</a>
+    </li>
+  ))}
+</ul>
+
+## Source code
+
+- Adapters: [sigma.js](https://github.com/jacomyal/sigma.js/blob/main/packages/website/src/comparison/adapters/sigma.ts) and
+  [cosmos.gl](https://github.com/jacomyal/sigma.js/blob/main/packages/website/src/comparison/adapters/cosmos.ts)
+- [Graph preparation](https://github.com/jacomyal/sigma.js/blob/main/packages/website/scripts/prepare-comparison-data.mjs)
+
+If an adapter does not use a library well, please [open an issue](https://github.com/jacomyal/sigma.js/issues).

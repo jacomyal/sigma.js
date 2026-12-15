@@ -81,6 +81,15 @@ site-search dialog {
   border-radius: 0 !important;
 }
 
+/* Pages without a table of contents: use the whole width, but keep texts as narrow as on other pages.
+   Wrap what needs more room in a top-level ".wide" block. */
+:root[data-has-sidebar]:not([data-has-toc]) {
+  --sl-content-width: 80rem;
+}
+:root[data-has-sidebar]:not([data-has-toc]) :is(h1#_top, .sl-markdown-content > :not(.wide)) {
+  max-width: 45rem;
+}
+
 /* Pages without sidebar (homepage, 404): header blends into the page until scrolled */
 :root:not([data-has-sidebar]) .header {
   background-color: var(--sl-color-bg);

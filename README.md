@@ -60,6 +60,8 @@ Sigma ships as a family of packages living in this monorepo. Install only what y
 - **Website:** The official website, [sigmajs.org](https://www.sigmajs.org), showcases the library's capabilities.
 - **Documentation:** A detailed documentation is available at [sigmajs.org/docs](https://www.sigmajs.org/docs). It
   provides extensive guides, interactive examples, and API references for users.
+- **Comparisons:** How sigma.js compares with other JavaScript graph libraries, with a feature table and a live
+  comparison, at [sigmajs.org/compare](https://www.sigmajs.org/compare/).
 
 ## Local development
 
