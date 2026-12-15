@@ -26,6 +26,8 @@ export default defineConfig({
     server: { strictPort: true },
     resolve: {
       alias: [
+        // gl-bench (a cosmos.gl dependency) has a "browser" field pointing to a non-module script:
+        { find: /^gl-bench$/, replacement: "gl-bench/dist/gl-bench.module.js" },
         // Bypass Starlight's exports map so our custom Icon can import its icon data
         {
           find: "@astrojs/starlight/components/Icons",

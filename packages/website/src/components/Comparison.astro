@@ -1,0 +1,550 @@
+---
+/**
+ * Live comparison of the libraries from src/comparison, side by side, on the
+ * visitor's machine.
+ */
+import { Icon } from "astro-icon/components";
+
+import { DATASETS } from "../../scripts/datasets.mjs";
+import { LIBRARIES, MODES } from "../comparison/libraries";
+---
+
+<div id="comparison" class="comparison not-content">
+  <form id="comparison-form" class="comparison-form">
+    <label>
+      Dataset
+      <span class="comparison-select">
+        <select name="dataset">
+          {
+            Object.entries(DATASETS).map(([value, { label }]) => (
+              <option value={value} selected={value === "ca-astroph"}>
+                {label}
+              </option>
+            ))
+          }
+        </select>
+        <Icon name="ph:caret-down-bold" />
+      </span>
+    </label>
+    <fieldset class="comparison-modes">
+      <legend>Mode</legend>
+      {
+        Object.entries(MODES).map(([value, label]) => (
+          <label>
+            <input type="radio" name="mode" value={value} checked={value === "performance"} />
+            {label}
+          </label>
+        ))
+      }
+    </fieldset>
+    <div class="comparison-actions">
+      <button id="comparison-apply" class="comparison-primary" type="submit" disabled>Apply</button>
+    </div>
+  </form>
+
+  <hr class="comparison-separator" />
+
+  <p class="comparison-header">
+    <strong id="comparison-name"></strong>
+    <span id="comparison-status"></span>
+    <span id="comparison-fps" class="comparison-fps"></span>
+  </p>
+
+  <div id="comparison-stage">
+    {
+      LIBRARIES.map(({ name, notes, missing }) => (
+        <div class="comparison-frame">
+          <div class="comparison-box">
+            <div class="comparison-view">
+              <p class="comparison-view-status" />
+              <div class="comparison-loader" hidden>
+                <span class="comparison-spinner" />
+                <span class="comparison-loader-text" />
+              </div>
+            </div>
+            <div class="example-toolbar">
+              <div class="example-toolbar-controls">
+                <button
+                  class="example-toolbar-control"
+                  type="button"
+                  data-action="layout"
+                  aria-pressed="false"
+                  disabled
+                >
+                  <span class="comparison-off">
+                    <Icon name="ph:play-bold" class="toolbar-link-icon" />
+                    Play layout
+                  </span>
+                  <span class="comparison-on">
+                    <Icon name="ph:pause-bold" class="toolbar-link-icon" />
+                    Stop layout
+                  </span>
+                </button>
+                <button class="example-toolbar-control" type="button" data-action="camera" disabled>
+                  <Icon name="ph:frame-corners-bold" class="toolbar-link-icon" />
+                  Reset camera
+                </button>
+                <button class="example-toolbar-control" type="button" data-action="reset" disabled>
+                  <Icon name="ph:arrow-counter-clockwise-bold" class="toolbar-link-icon" />
+                  Restart
+                </button>
+              </div>
+              <div class="example-toolbar-controls">
+                <button class="example-toolbar-control" type="button" data-action="fullscreen" aria-pressed="false">
+                  <span class="comparison-off">
+                    <Icon name="ph:corners-out-bold" class="toolbar-link-icon" />
+                    Fullscreen
+                  </span>
+                  <span class="comparison-on">
+                    <Icon name="ph:corners-in-bold" class="toolbar-link-icon" />
+                    Exit fullscreen
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+          <p class="comparison-notes">
+            {name}: {notes}
+            {missing && ` Missing in the ${MODES.interactions} and ${MODES.styles} modes: ${missing.join(", ")}.`}
+          </p>
+        </div>
+      ))
+    }
+  </div>
+</div>
+
+<style>
+  .comparison {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-block: 1.5rem;
+
+    --toolbar-border-color: var(--sl-color-gray-5, #e0e0e0);
+    --toolbar-bg: var(--sl-color-gray-6, #f5f5f5);
+    --toolbar-text-color: var(--sl-color-gray-3, #666);
+    --toolbar-accent-color: var(--sl-color-text-accent, #c41e47);
+  }
+  .comparison-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    max-width: 45rem;
+  }
+  .comparison-modes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    margin: 0;
+    padding: 0;
+    border: none;
+    font-size: var(--sl-text-sm);
+  }
+  .comparison-modes legend {
+    margin-bottom: 0.25rem;
+    padding: 0;
+  }
+  .comparison-form .comparison-modes label {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.375rem;
+    cursor: pointer;
+  }
+  .comparison-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .comparison-fps {
+    padding: 2px 6px;
+    background: var(--sl-color-gray-6);
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+  .comparison-fps:empty {
+    display: none;
+  }
+  .comparison-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-size: var(--sl-text-sm);
+  }
+  .comparison-form select,
+  .comparison-form button {
+    height: 2.5rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0;
+    background: var(--sl-color-bg);
+    color: var(--sl-color-text);
+    font: inherit;
+    font-size: var(--sl-text-sm);
+    cursor: pointer;
+  }
+  .comparison-form select {
+    width: 100%;
+    appearance: none;
+    padding-right: 2.25rem;
+  }
+  .comparison-select {
+    position: relative;
+    display: block;
+  }
+  .comparison-select svg {
+    position: absolute;
+    top: 50%;
+    right: 0.75rem;
+    translate: 0 -50%;
+    pointer-events: none;
+  }
+  .comparison-form .comparison-primary {
+    border-color: var(--sl-color-text-accent);
+    background: var(--sl-color-text-accent);
+    color: var(--sl-color-black);
+    font-weight: 600;
+  }
+  .comparison-form button:disabled,
+  .comparison-form select:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  /* Toggle buttons show one label per state: */
+  [aria-pressed="true"] .comparison-off,
+  [aria-pressed="false"] .comparison-on {
+    display: none;
+  }
+  #comparison-stage {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  /* Side by side when there is room for both, else one above the other: */
+  .comparison-frame {
+    display: flex;
+    flex: 1 1 30rem;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .comparison-box {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--sl-color-gray-5);
+  }
+  .comparison-box:fullscreen {
+    border: none;
+    background: var(--sl-color-bg);
+  }
+  .comparison-notes {
+    margin: 0;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+  }
+  .comparison-view {
+    position: relative;
+    height: 450px;
+    overflow: hidden;
+  }
+  .comparison-box:fullscreen .comparison-view {
+    flex: 1;
+    height: auto;
+  }
+  .comparison-view-status {
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    z-index: 1;
+    margin: 0;
+    padding: 2px 6px;
+    background: rgba(255, 255, 255, 0.85);
+    color: #333;
+    font-size: var(--sl-text-sm);
+    pointer-events: none;
+  }
+  .comparison-loader {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 1rem;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-sm);
+    text-align: center;
+    pointer-events: none;
+  }
+  .comparison-loader[hidden] {
+    display: none;
+  }
+  .comparison-spinner {
+    width: 2rem;
+    height: 2rem;
+    border: 3px solid var(--sl-color-gray-5);
+    border-top-color: var(--sl-color-text-accent);
+    border-radius: 50%;
+    animation: comparison-spin 0.8s linear infinite;
+  }
+  @keyframes comparison-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .comparison-spinner {
+      animation-duration: 3s;
+    }
+  }
+  .comparison-separator {
+    width: 100%;
+    margin: 0.75rem 0;
+    border: none;
+    border-top: 1px solid var(--sl-color-gray-5);
+  }
+  .comparison-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 0;
+    font-size: var(--sl-text-sm);
+  }
+  #comparison-status {
+    color: var(--sl-color-gray-3);
+  }
+</style>
+
+<script>
+  import { DATASETS, comparisonFile } from "../../scripts/datasets.mjs";
+  import { type ComparisonGraph, loadComparisonGraph } from "../comparison/graph";
+  import { type Adapter, LIBRARIES, type Library, type Mode } from "../comparison/libraries";
+  import { createStage, measureFirstFrame } from "../comparison/stage";
+
+  const CAMERA_RESET_DURATION = 500;
+  // The form's fields, also kept in the URL query, so that every setup has a permalink:
+  const FIELDS = ["dataset", "mode"];
+
+  const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const form = byId<HTMLFormElement>("comparison-form");
+  const applyButton = byId<HTMLButtonElement>("comparison-apply");
+  const stageContainer = byId<HTMLDivElement>("comparison-stage");
+  const status = byId<HTMLSpanElement>("comparison-status");
+
+  // A select, or a group of radio buttons:
+  const field = (name: string) => form.elements.namedItem(name) as HTMLSelectElement | RadioNodeList;
+  const formValues = () => FIELDS.map((name) => field(name).value).join();
+
+  // One view per library, each with its own controls:
+  interface Frame {
+    library: Library;
+    box: HTMLDivElement;
+    view: HTMLDivElement;
+    status: HTMLParagraphElement;
+    loader: HTMLDivElement;
+    loaderText: HTMLSpanElement;
+    buttons: Record<"layout" | "camera" | "reset" | "fullscreen", HTMLButtonElement>;
+    // Increments on each mount or teardown, so that outdated mounts stop:
+    token: number;
+    setup: { graph: ComparisonGraph; mode: Mode } | null;
+    current: { adapter: Adapter; stage: HTMLDivElement } | null;
+  }
+  const frames: Frame[] = [...stageContainer.querySelectorAll<HTMLDivElement>(".comparison-frame")].map(
+    (element, i) => {
+      const button = (action: string) => element.querySelector<HTMLButtonElement>(`[data-action="${action}"]`)!;
+      return {
+        library: LIBRARIES[i],
+        box: element.querySelector(".comparison-box")!,
+        view: element.querySelector(".comparison-view")!,
+        status: element.querySelector(".comparison-view-status")!,
+        loader: element.querySelector(".comparison-loader")!,
+        loaderText: element.querySelector(".comparison-loader-text")!,
+        buttons: {
+          layout: button("layout"),
+          camera: button("camera"),
+          reset: button("reset"),
+          fullscreen: button("fullscreen"),
+        },
+        token: 0,
+        setup: null,
+        current: null,
+      };
+    },
+  );
+
+  const isPressed = (button: HTMLButtonElement) => button.getAttribute("aria-pressed") === "true";
+  const setPressed = (button: HTMLButtonElement, pressed: boolean) =>
+    button.setAttribute("aria-pressed", String(pressed));
+
+  frames.forEach((frame) => {
+    const { layout, camera, reset, fullscreen } = frame.buttons;
+    layout.addEventListener("click", () => {
+      const adapterLayout = frame.current?.adapter.layout;
+      if (!adapterLayout) return;
+      const running = !isPressed(layout);
+      if (running) adapterLayout.start(() => setPressed(layout, false));
+      else adapterLayout.stop();
+      setPressed(layout, running);
+    });
+    camera.addEventListener("click", () => frame.current?.adapter.fitView(CAMERA_RESET_DURATION));
+    reset.addEventListener("click", () => {
+      if (frame.setup) mountFrame(frame, frame.setup);
+    });
+    fullscreen.addEventListener("click", () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else frame.box.requestFullscreen();
+    });
+  });
+  document.addEventListener("fullscreenchange", () => {
+    frames.forEach((frame) => setPressed(frame.buttons.fullscreen, document.fullscreenElement === frame.box));
+  });
+
+  // Failed loads are not kept, so that refreshing retries:
+  const graphs = new Map<string, Promise<ComparisonGraph>>();
+  function loadGraph(): Promise<ComparisonGraph> {
+    const { file } = DATASETS[field("dataset").value as keyof typeof DATASETS];
+    if (!graphs.has(file)) {
+      const promise = loadComparisonGraph(`/data/${comparisonFile(file)}`);
+      promise.catch(() => graphs.delete(file));
+      graphs.set(file, promise);
+    }
+    return graphs.get(file)!;
+  }
+
+  // A spinner over the view, with what it waits for, or nothing:
+  function setLoader(frame: Frame, text: string | null) {
+    frame.loader.hidden = text === null;
+    frame.loaderText.textContent = text ?? "";
+  }
+
+  function clearFrame(frame: Frame) {
+    setLoader(frame, null);
+    frame.token++;
+    frame.current?.adapter.destroy();
+    frame.current?.stage.remove();
+    frame.current = null;
+    frame.status.textContent = "";
+    const { layout, camera, reset } = frame.buttons;
+    layout.disabled = camera.disabled = reset.disabled = true;
+    setPressed(layout, false);
+  }
+
+  async function mountFrame(frame: Frame, setup: NonNullable<Frame["setup"]>) {
+    clearFrame(frame);
+    const id = frame.token;
+    frame.setup = setup;
+    const { graph, mode } = setup;
+    const { library } = frame;
+    setLoader(frame, `Loading ${library.name}...`);
+    try {
+      const createAdapter = await library.load();
+      if (id !== frame.token) return;
+      const adapter = createAdapter(mode);
+      const stage = createStage(frame.view);
+      // Destroyed only once mounted, as some libraries fail when destroyed while mounting:
+      let firstFrameMs: number | null = null;
+      try {
+        firstFrameMs = await measureFirstFrame(adapter, stage, graph);
+      } finally {
+        // Also when mounting fails, so that Restart finds an empty view:
+        if (firstFrameMs === null || id !== frame.token) {
+          stage.remove();
+          adapter.destroy();
+        }
+      }
+      if (id !== frame.token) return;
+      frame.current = { adapter, stage };
+      frame.status.textContent = `${library.name}: first frame in ${Math.round(firstFrameMs).toLocaleString("en-US")} ms.`;
+      frame.buttons.layout.disabled = frame.buttons.camera.disabled = false;
+    } catch (error) {
+      if (id === frame.token) frame.status.textContent = `${library.name}: failed (${error}).`;
+    } finally {
+      if (id === frame.token) {
+        setLoader(frame, null);
+        frame.buttons.reset.disabled = false;
+      }
+    }
+  }
+
+  // What the frames show, so that Apply only enables when the form differs:
+  let applied = "";
+  const updateApplyButton = () => (applyButton.disabled = formValues() === applied);
+  form.addEventListener("change", updateApplyButton);
+
+  let loadId = 0;
+
+  // All libraries, running at the same time, free to interact with:
+  async function explore() {
+    const id = ++loadId;
+    frames.forEach(clearFrame);
+    applied = formValues();
+    updateApplyButton();
+    const { label } = DATASETS[field("dataset").value as keyof typeof DATASETS];
+    // Labels end with rounded sizes, replaced by exact ones once loaded:
+    byId("comparison-name").textContent = label.replace(/\s*\(.*\)$/, "");
+    status.textContent = "Loading graph...";
+    const mode = field("mode").value as Mode;
+    frames.forEach((frame) => setLoader(frame, "Loading graph..."));
+    try {
+      const graph = await loadGraph();
+      if (id !== loadId) return;
+      status.textContent = `${graph.order.toLocaleString("en-US")} nodes, ${(graph.edges.length / 2).toLocaleString("en-US")} edges`;
+      // One after the other, so that first frame times do not include the other library's work:
+      frames.forEach((frame) => setLoader(frame, "Waiting for the other view, so that load times stay separate..."));
+      for (const frame of frames) {
+        await mountFrame(frame, { graph, mode });
+        if (id !== loadId) return;
+      }
+    } catch (error) {
+      if (id === loadId) {
+        status.textContent = `Failed: ${error}`;
+        frames.forEach((frame) => setLoader(frame, null));
+      }
+    }
+  }
+
+  function readQuery() {
+    const query = new URLSearchParams(location.search);
+    for (const name of FIELDS) {
+      const value = query.get(name);
+      if (value === null) continue;
+      // Unknown values select nothing, so the previous value comes back:
+      const input = field(name);
+      const previous = input.value;
+      input.value = value;
+      if (input.value !== value) input.value = previous;
+    }
+  }
+
+  function writeQuery() {
+    const query = new URLSearchParams(location.search);
+    for (const name of FIELDS) query.set(name, field(name).value);
+    history.replaceState(null, "", `${location.pathname}?${query}${location.hash}`);
+  }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    writeQuery();
+    explore();
+  });
+
+  // Counts browser frames. One meter for both views, as they share the page's frames:
+  const fpsMeter = byId<HTMLSpanElement>("comparison-fps");
+  let frameCount = 0;
+  let since = performance.now();
+  const countFrame = (now: number) => {
+    frameCount++;
+    if (now - since >= 500) {
+      fpsMeter.textContent = `${Math.round((frameCount * 1000) / (now - since))} FPS`;
+      frameCount = 0;
+      since = now;
+    }
+    requestAnimationFrame(countFrame);
+  };
+  requestAnimationFrame(countFrame);
+
+  readQuery();
+  explore();
+</script>
