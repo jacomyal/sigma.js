@@ -3,7 +3,7 @@ title: Rendering
 description: How sigma uses WebGL to render nodes and edges.
 ---
 
-Sigma.js uses WebGL to render graphs efficiently, achieving smooth performance with tens of thousands of nodes and edges. This page explains the core rendering architecture.
+Sigma.js uses WebGL to render graphs efficiently, achieving smooth performance with hundreds of thousands of nodes and edges. This page explains the core rendering architecture.
 
 ## WebGL rendering
 
