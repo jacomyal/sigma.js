@@ -1,5 +1,6 @@
 [![npm version](https://img.shields.io/npm/v/sigma)](https://www.npmjs.com/package/sigma)
 [![Build Status](https://github.com/jacomyal/sigma.js/workflows/Tests/badge.svg)](https://github.com/jacomyal/sigma.js/actions)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25299198.svg)](https://doi.org/10.5281/zenodo.25299198)
 
 <br />
 

@@ -24,3 +24,8 @@ keywords:
   - webgl
   - javascript
 license: MIT
+abstract: >-
+  Sigma.js is an open-source JavaScript library aimed at
+  visualizing graphs of hundreds of thousands of nodes and
+  edges using WebGL, and built on top of graphology.
+doi: 10.5281/zenodo.25299198
