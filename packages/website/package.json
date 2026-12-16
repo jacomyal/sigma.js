@@ -38,16 +38,22 @@
     "graphology-layout-forceatlas2": "^0.10.0",
     "graphology-metrics": "^2.3.0",
     "graphology-types": "^0.24.8",
+    "hast-util-select": "^6.0.5",
     "iwanthue": "^2.0.0",
     "leaflet": "^1.9.4",
     "lodash-es": "^4.18.1",
     "maplibre-gl": "^6.16.0",
     "papaparse": "^5.5.2",
+    "rehype-parse": "^9.0.1",
+    "rehype-remark": "^10.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-stringify": "^11.0.0",
     "seedrandom": "^3.0.0",
     "sigma": "*",
     "starlight-links-validator": "^0.27.0",
     "starlight-typedoc": "^0.23.2",
-    "typedoc": "^0.28"
+    "typedoc": "^0.28",
+    "unified": "^11.0.5"
   },
   "devDependencies": {
     "@types/lodash-es": "^4.17.12",

@@ -8,7 +8,9 @@ import { fileURLToPath } from "node:url";
 import starlightLinksValidator from "starlight-links-validator";
 import starlightTypeDoc, { typeDocSidebarGroup } from "starlight-typedoc";
 
+import { llmsTxt } from "./src/llms-txt";
 import { MATOMO_SCRIPT } from "./src/matomo";
+import { CONTRIBUTING_SIDEBAR, DOCS_SIDEBAR } from "./src/sidebar";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const starlightDir = path.dirname(fileURLToPath(import.meta.resolve("@astrojs/starlight")));
@@ -185,117 +187,11 @@ export default defineConfig({
       },
       disable404Route: true,
       customCss: ["./src/styles/base.css", "./src/styles/custom.css", "./src/styles/sigma-example.css"],
-      sidebar: [
-        {
-          label: "Get started",
-          items: [
-            { slug: "get-started/quickstart" },
-            { slug: "get-started/load-a-dataset" },
-            { slug: "get-started/style-the-graph" },
-            { slug: "get-started/add-interactivity" },
-          ],
-        },
-        {
-          label: "How-to guides",
-          items: [
-            {
-              label: "Styling nodes",
-              items: [
-                { slug: "how-to/nodes/colors-sizes" },
-                { slug: "how-to/nodes/shapes" },
-                { slug: "how-to/nodes/fill-layers" },
-                { slug: "how-to/nodes/backdrops" },
-              ],
-            },
-            {
-              label: "Styling edges",
-              items: [
-                { slug: "how-to/edges/types-colors" },
-                { slug: "how-to/edges/fill-layers" },
-                { slug: "how-to/edges/extremities" },
-                { slug: "how-to/edges/parallel-edges-self-loops" },
-              ],
-            },
-            {
-              label: "Styling labels",
-              items: [{ slug: "how-to/labels/styles-positioning" }, { slug: "how-to/labels/attachments" }],
-            },
-            {
-              label: "Adding interactivity",
-              items: [
-                { slug: "how-to/interactivity/interactions-events" },
-                { slug: "how-to/interactivity/hover-search" },
-                { slug: "how-to/interactivity/drag-drop" },
-                { slug: "how-to/interactivity/camera-viewport" },
-              ],
-            },
-            {
-              label: "Adding layers",
-              items: [
-                { slug: "how-to/layers/map-layers" },
-                { slug: "how-to/layers/webgl-layers" },
-                { slug: "how-to/layers/sync-html-svg" },
-              ],
-            },
-            {
-              label: "Technical guides",
-              items: [
-                { slug: "how-to/technical/loading-data" },
-                { slug: "how-to/technical/custom-sizes" },
-                { slug: "how-to/technical/export-image" },
-                { slug: "how-to/technical/performance" },
-                { slug: "how-to/technical/framework-integration" },
-                { slug: "how-to/technical/migration-v3-v4" },
-              ],
-            },
-          ],
-        },
-        {
-          label: "Concepts",
-          items: [
-            { slug: "concepts/styles-and-primitives" },
-            { slug: "concepts/lifecycle" },
-            { slug: "concepts/rendering" },
-            { slug: "concepts/depth-and-z-order" },
-            { slug: "concepts/coordinate-systems" },
-            { slug: "concepts/sizes" },
-          ],
-        },
-        {
-          label: "Reference",
-          items: [
-            { slug: "reference/sigma-api" },
-            { slug: "reference/camera-api" },
-            { slug: "reference/settings" },
-            { slug: "reference/events" },
-            { slug: "reference/style-properties" },
-            { slug: "reference/style-value-types" },
-            { slug: "reference/primitives-schema" },
-            { slug: "reference/state-flags" },
-            { slug: "reference/browser-bundle" },
-          ],
-        },
-        {
-          label: "Comparisons",
-          items: [
-            { slug: "compare", label: "Overview" },
-            { slug: "compare/feature-comparison" },
-            { slug: "compare/live-comparison" },
-          ],
-        },
-        {
-          label: "Examples",
-          items: [{ slug: "examples", label: "All examples" }],
-        },
-        ...(isDev ? [] : [typeDocSidebarGroup]),
-        {
-          label: "Contributing",
-          items: [{ slug: "contributing/publish" }, { slug: "contributing/new-packages" }],
-        },
-      ],
+      sidebar: [...DOCS_SIDEBAR, ...(isDev ? [] : [typeDocSidebarGroup]), CONTRIBUTING_SIDEBAR],
     }),
-    // Embeds are iframe-only example pages, marked noindex:
-    sitemap({ filter: (page) => !new URL(page).pathname.startsWith("/embed/") }),
+    // No embeds (noindex), nor generated API pages (they would outnumber the guides ten to one):
+    sitemap({ filter: (page) => !/^\/(embed|api)\/./.test(new URL(page).pathname) }),
     icon(),
+    llmsTxt(),
   ],
 });
