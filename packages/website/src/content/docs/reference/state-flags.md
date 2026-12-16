@@ -1,5 +1,6 @@
 ---
 title: State flags
+description: Built-in state flags of nodes, edges and the graph, how to read and update them, and how to add your own.
 sidebar:
   label: State flags
 ---

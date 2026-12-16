@@ -1,5 +1,6 @@
 ---
 title: Style value types
+description: "All the ways to write a style value: literals, attributes, categorical and numerical scales, functions and conditions."
 sidebar:
   label: Style value types
 ---

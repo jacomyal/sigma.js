@@ -1,5 +1,6 @@
 ---
 title: Camera API
+description: "Read, update and animate the sigma.js camera: state, methods, easing options and events."
 sidebar:
   label: Camera API
 ---

@@ -1,5 +1,6 @@
 ---
 title: Settings
+description: "All sigma.js settings, with their types and default values: camera, interactions, sizes, labels, performance and debug."
 sidebar:
   label: Settings
 ---

@@ -1,5 +1,6 @@
 ---
 title: Style properties
+description: "All the style properties of nodes, edges and the stage: position, size, color, opacity, labels, backdrops and order."
 sidebar:
   label: Style properties
 ---

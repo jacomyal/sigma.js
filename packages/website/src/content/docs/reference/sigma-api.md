@@ -1,5 +1,6 @@
 ---
 title: Sigma API
+description: "Constructor and methods of the Sigma class: rendering, states, coordinates, styles, settings and camera."
 sidebar:
   label: Sigma API
 ---

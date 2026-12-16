@@ -1,5 +1,6 @@
 ---
 title: Primitives schema
+description: All the options to declare node shapes, edge paths, fill layers, extremities, labels and depth layers.
 sidebar:
   label: Primitives schema
 ---
