@@ -1,0 +1,15 @@
+---
+title: Node colors and sizes from data
+description: Map a category to a color and a number to a size, with sigma.js styles.
+sidebar:
+  label: Node colors and sizes
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Each node has a `cluster` and a `score`. The color style looks the cluster up in a dictionary, with a default color for unknown values. The size style scales the score to a size between 10 and 30.
+
+The graph keeps its raw values, and all the visual choices are in one place.
+
+<ExamplePage id="styling/node-colors-sizes" />

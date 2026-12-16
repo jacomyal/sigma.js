@@ -1,0 +1,15 @@
+---
+title: A bipartite network of diseases and genes
+description: Tell two types of nodes apart with their own shapes, fonts and label positions, and save the result as a PNG.
+sidebar:
+  label: Bipartite network
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+This network links diseases to the genes they are related to. Diseases are circles with a bold label at their center, and genes are diamonds with a small tilted label.
+
+`matchData` gives each type its own set of styles, so there is no need for one condition per property. A button saves the view as a PNG image, with `@sigma/export-image`.
+
+<ExamplePage id="cookbook/bipartite-network" />

@@ -1,0 +1,15 @@
+---
+title: GeoJSON and markers on a MapLibre map
+description: Add a GeoJSON line and a marker to the MapLibre map under a graph, and convert clicks to coordinates.
+sidebar:
+  label: MapLibre GeoJSON
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+The graph links Paris and London. The map also shows the Channel Tunnel, as a dashed GeoJSON line. Click on the map to place a marker.
+
+`bindMaplibreLayer` returns the MapLibre map. Wait for its `load` event before you add sources and layers to it. `viewportToGraph`, then `graphToLatlng`, turn the position of a click into a latitude and a longitude.
+
+<ExamplePage id="map-layers/maplibre-geojson" />

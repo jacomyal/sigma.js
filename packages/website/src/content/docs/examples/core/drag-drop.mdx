@@ -1,0 +1,15 @@
+---
+title: Draggable nodes with a force layout
+description: "Drag nodes while a force layout runs: the dragged node is pinned, its neighbors follow, and some nodes are locked."
+sidebar:
+  label: Drag and drop
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Drag a node: its neighbors follow, as a force layout keeps running in a web worker. `enableNodeDrag` turns dragging on, and `autoRescale: "once"` keeps the view still when a node leaves the initial bounds.
+
+While a node is dragged, its `isDragged` state tells the layout to leave it alone, and shows its label and backdrop. `getDraggedNodes` decides which nodes can move: here, nodes with a "b" in their label are locked.
+
+<ExamplePage id="core/drag-drop" />

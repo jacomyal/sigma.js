@@ -1,0 +1,15 @@
+---
+title: Several edges between two nodes
+description: Spread parallel edges as curves, so that they do not overlap, with or without arrows.
+sidebar:
+  label: Parallel edges
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+When two nodes share several edges, sigma.js spreads them, whatever their directions. A single edge stays straight.
+
+This takes one style: `parallelPath` gives the path to use for parallel edges, while `path` is used for the others. The graph must accept them, with graphology's `multi: true` option.
+
+<ExamplePage id="styling/parallel-edges" />

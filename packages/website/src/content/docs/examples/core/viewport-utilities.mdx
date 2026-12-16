@@ -1,0 +1,15 @@
+---
+title: Fit the view to some nodes
+description: Move the camera to show a community, and count the nodes that are visible on screen, with @sigma/utils.
+sidebar:
+  label: Fit to nodes
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Each button moves the camera to fit one community, with `fitViewportToNodes`. The counter in the corner uses `getNodesInViewport` to say how many nodes are on screen.
+
+Communities are found with the Louvain algorithm from graphology.
+
+<ExamplePage id="core/viewport-utilities" />

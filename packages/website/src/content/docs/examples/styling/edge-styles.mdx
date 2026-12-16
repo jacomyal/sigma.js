@@ -1,0 +1,15 @@
+---
+title: Curved, dashed and gradient edges
+description: Combine edge paths (straight, curved, step, S-shaped) with gradients, dashes and arrows.
+sidebar:
+  label: Edge styles
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Each row has its own path, and each column its own mix of gradient, dashes and arrows. All of them can be combined, edge by edge.
+
+Paths, layers and extremities are declared once in `primitives.edges`. Styles and attributes then say what each edge uses. The gradient goes from the color of the source node to the color of the target node.
+
+<ExamplePage id="styling/edge-styles" />

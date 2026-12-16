@@ -1,0 +1,19 @@
+---
+title: How sizes react to zoom and rescaling
+description: "Compare the sigma.js settings that control node and edge sizes: autoRescale, itemSizesReference and zoomToSizeRatioFunction."
+sidebar:
+  label: Sizes and zoom
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Change a setting, then zoom in and out on this grid to see how nodes and edges scale.
+
+- `itemSizesReference` says whether sizes are in screen pixels or in the same unit as positions.
+- `zoomToSizeRatioFunction` says how fast sizes grow with the zoom.
+- `autoRescale` says whether the graph is fitted to its container.
+
+[Node and edge sizes](/concepts/sizes/) explains the ideas behind these settings.
+
+<ExamplePage id="core/custom-sizes" />

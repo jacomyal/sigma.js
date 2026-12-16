@@ -1,0 +1,15 @@
+---
+title: Label sizes, fonts and angles
+description: Draw node labels in many sizes, in two fonts and at any angle, and check that they stay sharp.
+sidebar:
+  label: Label rendering
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Labels are drawn on the GPU with signed distance fields, so they stay sharp when you zoom in. Change the font, the sizes and the angle to test it.
+
+The size comes from each node's data, with `labelSize: { attribute: "labelSize" }`. The font and the angle are the same for all nodes.
+
+<ExamplePage id="styling/label-rendering" />

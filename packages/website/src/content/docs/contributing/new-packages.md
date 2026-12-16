@@ -23,6 +23,8 @@ To create a new package, you first need to get a clean local instance of sigma, 
 
 Each package should have examples in the website's `packages/website/src/examples/` directory. These examples serve both as a development playground and as the public documentation showing what each package can do.
 
+Each example also needs a page: an `.mdx` file at the same path in `packages/website/src/content/docs/examples/`, with a title, a short `sidebar.label`, a description, a short text, and `<ExamplePage id="..." />` to show the example and its code.
+
 ## Adding tests
 
 Unit tests sit next to the code as `src/**/*.test.ts`, and run with the package `test` script (vitest). The website examples are also covered by the end-to-end tests in `packages/browser-tests`.

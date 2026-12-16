@@ -19,6 +19,8 @@
 import { Code } from "astro-expressive-code/components";
 import { Icon } from "astro-icon/components";
 
+import { EXAMPLE_SOURCES, exampleSourceUrl, getExamplePages } from "../examples";
+
 interface Props {
   id: string;
   height?: string;
@@ -30,17 +32,19 @@ interface Props {
 const { id, height = "500px", defaultTab = "result", controls = false, query } = Astro.props;
 
 let scriptSource = "";
-const sources = import.meta.glob("../examples/**/*.astro", { query: "?raw", import: "default", eager: true });
-const key = Object.keys(sources).find((k) => k.includes(`/${id}.astro`));
-if (key) {
-  const raw = sources[key];
-  const match = raw.match(/<script[^>]*>([\s\S]*?)<\/script>/);
+const source = EXAMPLE_SOURCES[id];
+if (source) {
+  const match = source.match(/<script[^>]*>([\s\S]*?)<\/script>/);
   if (match) {
     scriptSource = match[1].replace(/^\n/, "").replace(/\n$/, "").replace(/^  /gm, "");
   }
 }
 
 const sourceFirst = defaultTab === "source";
+const { page } = await getExamplePages(id);
+const embedUrl = `/embed/${id}/${query ? `?${query}` : ""}`;
+// Example pages take no extra URL params:
+const openUrl = page && !query ? page.url : embedUrl;
 ---
 
 <div class="sigma-example not-content" style={`--panel-height: ${height}`}>
@@ -59,13 +63,11 @@ const sourceFirst = defaultTab === "source";
       <button class={`example-toolbar-control ${sourceFirst ? "active" : ""}`} data-tab="source"> Source </button>
     </div>
     <div class="example-toolbar-links">
-      <a
-        href={`https://github.com/jacomyal/sigma.js/blob/main/packages/website/src/examples/${id}.astro`}
-        target="_blank"
-        rel="noopener"><Icon name="ph:github-logo-bold" class="toolbar-link-icon" />View source</a
+      <a href={exampleSourceUrl(id)} target="_blank" rel="noopener"
+        ><Icon name="ph:github-logo-bold" class="toolbar-link-icon" />View source</a
       >
       <span class="example-toolbar-sep"></span>
-      <a href={`/embed/${id}/${query ? `?${query}` : ""}`} target="_blank" rel="noopener"
+      <a href={openUrl} target="_blank" rel="noopener"
         ><Icon name="ph:arrow-square-in-bold" class="toolbar-link-icon" />Open</a
       >
     </div>

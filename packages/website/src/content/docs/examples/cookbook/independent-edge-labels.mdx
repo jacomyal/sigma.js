@@ -1,0 +1,15 @@
+---
+title: Edge labels without node labels
+description: Show labels on edges when nodes have none, on the votes of the Eurovision 2023 final.
+sidebar:
+  label: Edge labels only
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Countries are shown by their flag alone, and the points they gave are written on the edges. Hover a country to see only its own votes.
+
+By default, sigma.js shows edge labels according to the node labels on screen. `edgeLabelAnchors: "allNodes"` removes this link. The example also has a custom flag shape, and two-color dashes for votes from both the public and the jury.
+
+<ExamplePage id="cookbook/independent-edge-labels" />

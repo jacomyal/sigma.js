@@ -1,0 +1,15 @@
+---
+title: Contours around communities
+description: Draw a colored contour around each community of a graph, and turn them on and off.
+sidebar:
+  label: Community contours
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Use the buttons to show or hide the contour of each community. The contours are computed on the GPU with `@sigma/layer-webgl`, and follow the nodes when you zoom and pan.
+
+Each community has its own depth layer, between the edges and the nodes. Communities are found with the Louvain algorithm from graphology.
+
+<ExamplePage id="webgl-layers/highlight-group" />

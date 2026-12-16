@@ -1,0 +1,15 @@
+---
+title: Linked data (JSON-LD) as a graph
+description: "Turn a JSON-LD document into a graph: objects and values become nodes, and properties become edges."
+sidebar:
+  label: Linked data (JSON-LD)
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+The document describes a pina colada recipe in JSON-LD, a JSON format for RDF data. A short recursive function walks through it: each object or value becomes a node, and each property becomes a directed edge.
+
+Nodes start at random positions, and ForceAtlas2 places them in a web worker.
+
+<ExamplePage id="cookbook/load-rdf" />

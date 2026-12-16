@@ -1,0 +1,15 @@
+---
+title: Drag a selection, with a grid
+description: Select several nodes, drag them together, and snap their positions to a grid.
+sidebar:
+  label: Multiple node drag
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Click a node, and Shift+click others to select them too. Then drag one of them: the whole selection moves, and each node snaps to a grid.
+
+`getDraggedNodes` returns the selection when the dragged node is part of it. `dragPositionToAttributes` rounds the positions before they are saved in the graph. The selection itself is a custom node state, `isSelected`.
+
+<ExamplePage id="core/multi-node-drag" />

@@ -43,7 +43,7 @@ hover or click events do not land where expected.
 
 Sigma handles large graphs well out of the box. But with hundreds of thousands of edges, some choices start to matter a
 lot. These findings come from profiling real datasets with the debug settings above and the
-[FA2-GPU example](/embed/core/fa2-gpu-datasets).
+[FA2-GPU example](/examples/core/fa2-gpu-datasets/).
 
 ### Edge antialiasing is expensive
 

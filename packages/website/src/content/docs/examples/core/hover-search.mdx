@@ -1,0 +1,15 @@
+---
+title: Search field and hover highlight
+description: Search nodes by label, move the camera to the result, and highlight a node's neighbors on hover.
+sidebar:
+  label: Search and hover
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Type a name: matching nodes stay colored and the others fade. When only one node matches exactly, the camera moves to it. Hovering a node highlights its neighbors in the same way.
+
+Both features share the same custom states and conditional styles. The code only says which nodes are active.
+
+<ExamplePage id="core/hover-search" />

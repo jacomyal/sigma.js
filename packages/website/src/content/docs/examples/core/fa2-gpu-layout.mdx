@@ -1,0 +1,15 @@
+---
+title: ForceAtlas2 on the GPU
+description: Generate a random graph with clusters, and watch ForceAtlas2 untangle it on the GPU, with a frame rate meter.
+sidebar:
+  label: GPU layout
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Choose the number of nodes, edges and clusters, then start the layout. Nodes start at random positions, so ForceAtlas2 has to find the clusters by itself.
+
+The layout comes from `@sigma/layout-fa2-gpu`. `iterationsPerFrame` sets how much work it does between two frames: more iterations give a faster layout, but a lower frame rate. `"auto"` finds the balance.
+
+<ExamplePage id="core/fa2-gpu-layout" />

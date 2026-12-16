@@ -1,0 +1,15 @@
+---
+title: Limits on zoom, panning and rotation
+description: Turn camera zoom, panning and rotation on or off, and limit how far users can go.
+sidebar:
+  label: Camera limits
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Use the controls to try each camera setting. You can disable panning, zooming or rotation, set the smallest and largest zoom ratios, and keep the graph from leaving the screen with `cameraPanBoundaries`.
+
+`tolerance` is the distance, in pixels, that users can still pan past the edges of the graph.
+
+<ExamplePage id="core/camera-control" />

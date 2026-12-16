@@ -1,0 +1,15 @@
+---
+title: Real networks laid out on the GPU
+description: Run ForceAtlas2 on the GPU, on real networks of up to 2 million edges, in the browser.
+sidebar:
+  label: GPU layout on datasets
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Pick a network from the [SNAP collection](https://snap.stanford.edu/data/), then start the layout. ForceAtlas2 runs on the GPU with `@sigma/layout-fa2-gpu`, and you can drag nodes while it runs.
+
+Positions stay on the GPU: `backportInterval: Infinity` avoids copying them back to the graph while the layout runs. The larger networks need a good graphics card.
+
+<ExamplePage id="core/fa2-gpu-datasets" />

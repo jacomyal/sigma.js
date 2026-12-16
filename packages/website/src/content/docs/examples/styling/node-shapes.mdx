@@ -1,0 +1,15 @@
+---
+title: Circle, square, triangle and diamond nodes
+description: Draw nodes with different shapes in the same graph, and choose each node's shape from its data.
+sidebar:
+  label: Node shapes
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Shapes are a simple way to tell types of nodes apart, with or without colors. Declare the ones you need in `primitives.nodes.shapes`. The `shape` style then picks one for each node: here, from its `shape` attribute.
+
+Shapes stay sharp at any zoom level. You can also [write your own](/examples/styling/custom-node-shape/).
+
+<ExamplePage id="styling/node-shapes" />

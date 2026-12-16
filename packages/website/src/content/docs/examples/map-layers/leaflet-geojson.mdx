@@ -1,0 +1,15 @@
+---
+title: GeoJSON and markers on a Leaflet map
+description: Add a GeoJSON line and a marker to the Leaflet map under a graph, and convert clicks to coordinates.
+sidebar:
+  label: Leaflet GeoJSON
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+The graph links Paris and London. The map also shows the Channel Tunnel, as a GeoJSON line. Click on the map to place a marker.
+
+`bindLeafletLayer` returns the Leaflet map, so you can use all of Leaflet's features on it. `viewportToGraph`, then `graphToLatlng`, turn the position of a click into a latitude and a longitude.
+
+<ExamplePage id="map-layers/leaflet-geojson" />

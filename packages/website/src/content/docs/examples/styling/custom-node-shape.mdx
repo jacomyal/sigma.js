@@ -1,0 +1,15 @@
+---
+title: A custom node shape, with a heart
+description: Write your own node shape in GLSL, as a signed distance function, and use it along with the built-in ones.
+sidebar:
+  label: Custom node shape
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Sigma.js describes node shapes with signed distance functions: for a point, they return its distance to the border of the shape. This example writes one for a heart, in a few lines of GLSL.
+
+Once declared in `primitives.nodes.shapes`, it works like the built-in shapes. Inigo Quilez [lists many such functions](https://iquilezles.org/articles/distfunctions2d/).
+
+<ExamplePage id="styling/custom-node-shape" />

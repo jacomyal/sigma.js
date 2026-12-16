@@ -1,0 +1,15 @@
+---
+title: A network made from a CSV table
+description: Parse a CSV file with Papa Parse, link institutions to their subjects, compute a layout, and render the network.
+sidebar:
+  label: CSV to network
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+The CSV file has one line per institution, with a column that lists its subjects. The code turns it into a network: one node per institution, one per subject, and an edge for each pair.
+
+The file has no positions, so the example computes them: a circular layout to start from, then 600 iterations of ForceAtlas2. Only the largest connected component is kept. To load files that already describe a graph, see [Load graph data](/how-to/technical/loading-data/).
+
+<ExamplePage id="cookbook/csv-to-network" />

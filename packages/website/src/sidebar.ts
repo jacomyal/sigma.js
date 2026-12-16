@@ -1,6 +1,15 @@
 /**
  * The sidebar's groups, which also make the sections of llms.txt.
  */
+import topics from "./examples/_topics.json";
+
+// The "get-started" examples have no page of their own, as their guides cover them:
+const EXAMPLES_SIDEBAR = (["core", "styling", "cookbook", "map-layers", "webgl-layers"] as const).map((topic) => ({
+  label: topics[topic].title,
+  collapsed: true,
+  items: [{ autogenerate: { directory: `examples/${topic}` } }],
+}));
+
 export const DOCS_SIDEBAR = [
   {
     label: "Get started",
@@ -101,7 +110,8 @@ export const DOCS_SIDEBAR = [
   },
   {
     label: "Examples",
-    items: [{ slug: "examples", label: "All examples" }],
+    collapsed: true,
+    items: [{ slug: "examples", label: "All examples" }, ...EXAMPLES_SIDEBAR],
   },
 ];
 

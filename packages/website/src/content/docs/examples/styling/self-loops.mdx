@@ -1,0 +1,15 @@
+---
+title: Edges from a node to itself
+description: Draw self-loops with arrows, dashes, and your own angles and widths, and several loops on the same node.
+sidebar:
+  label: Self-loops
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+`selfLoopPath: "loop"` draws the edges that start and end on the same node. `loopAngle` sets where the loop goes, and `loopSpread` how wide it is.
+
+When a node has several loops, sigma.js spreads them around it. Loops accept arrows and dashes, like any other edge.
+
+<ExamplePage id="styling/self-loops" />

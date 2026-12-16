@@ -1,0 +1,15 @@
+---
+title: Transparent nodes and edges
+description: Use opacity or semi-transparent colors on nodes and edges, to keep a dense graph readable.
+sidebar:
+  label: Transparency
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+With low opacity, areas with many edges look darker, so the structure of a dense graph shows up. Change the opacity, the edge size and the background to see the effect.
+
+There are two ways to do it: the `opacity` style, which applies to the whole node or edge, and colors with an alpha channel. A checkbox switches between them. Transparency [has a cost](/how-to/technical/performance/) on large graphs.
+
+<ExamplePage id="styling/alpha-blending" />

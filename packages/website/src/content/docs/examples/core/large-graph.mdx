@@ -1,0 +1,15 @@
+---
+title: A large random graph with clusters
+description: Generate a graph of thousands of nodes and edges, place its clusters with circle packing, and run ForceAtlas2 in a web worker.
+sidebar:
+  label: Large graph
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Set the number of nodes, edges and clusters to see how sigma.js behaves on your machine. The graph is generated, its clusters are placed with a circle packing, and ForceAtlas2 can then run in a web worker.
+
+For larger graphs, [run the layout on the GPU](/examples/core/fa2-gpu-layout/), and read how to [improve performances](/how-to/technical/performance/).
+
+<ExamplePage id="core/large-graph" />

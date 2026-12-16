@@ -1,0 +1,15 @@
+---
+title: A heatmap under the graph
+description: Draw a heatmap of the nodes behind a graph, weighted by their degree, with optional shading.
+sidebar:
+  label: Heatmap
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+The heatmap shows where the nodes with the most connections gather. `radius` sets how far each node spreads, `getWeight` how much it counts, and `colorStops` the colors.
+
+The shading adds a relief, like on a topographic map. The heatmap has its own depth layer, placed before the default ones, so it is drawn behind the graph.
+
+<ExamplePage id="webgl-layers/heatmap" />

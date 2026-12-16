@@ -1,0 +1,15 @@
+---
+title: Contour lines with several levels
+description: Draw nested contour levels around the nodes, like the elevation lines of a map.
+sidebar:
+  label: Multi-level contours
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+The closer the nodes, the higher the level. Each level has a color and a threshold, and the layer fills the space between them, from the densest areas to the empty ones.
+
+It uses the same `createContoursProgram` as [the contours around communities](/examples/webgl-layers/highlight-group/), with nine levels instead of one.
+
+<ExamplePage id="webgl-layers/multi-levels" />

@@ -1,0 +1,15 @@
+---
+title: Nodes with borders
+description: Add a colored border to nodes with @sigma/node-border, with a color that comes from each node.
+sidebar:
+  label: Node borders
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Each node has a border whose color is read from its `borderColor` attribute. `layerBorder` takes a list of borders, from the outside to the inside: here, a ring that takes 30% of the radius, then a fill with the color of the node.
+
+You can stack more borders. [This example](/examples/styling/node-layers-composed/) adds two of them around an image.
+
+<ExamplePage id="styling/node-borders" />

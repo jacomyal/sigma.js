@@ -1,0 +1,15 @@
+---
+title: Airports on a MapLibre map
+description: Draw a network of 3,000 airports and 37,000 routes over a MapLibre vector map, with @sigma/layer-maplibre.
+sidebar:
+  label: MapLibre map
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+`bindMaplibreLayer` adds a map under the graph, and keeps both in sync when users zoom and pan. `getNodeLatLng` says where to read the latitude and the longitude of each node.
+
+It works like [the Leaflet version](/examples/map-layers/leaflet-basic/). MapLibre draws vector maps, whose [style you can change](/examples/map-layers/maplibre-styles/).
+
+<ExamplePage id="map-layers/maplibre-basic" />

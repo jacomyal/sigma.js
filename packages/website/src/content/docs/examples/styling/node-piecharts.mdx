@@ -1,0 +1,15 @@
+---
+title: Nodes as pie charts
+description: Show several values in each node, as the slices of a pie chart, with @sigma/node-piechart.
+sidebar:
+  label: Node pie charts
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Each node shows its own values as slices. Use the control to change the number of slices.
+
+`layerPiechart` takes a list of slices, each one with a color and the attribute that holds its value. One of the nodes has no value at all: it is drawn with `defaultColor`.
+
+<ExamplePage id="styling/node-piecharts" />

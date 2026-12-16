@@ -11,11 +11,11 @@
  */
 import { Code } from "astro-expressive-code/components";
 import "../../styles/base.css";
+import { EXAMPLE_SOURCES } from "../../examples";
 import { MATOMO_SCRIPT } from "../../matomo";
 
 export async function getStaticPaths() {
   const examples = import.meta.glob("../../examples/**/*.astro", { eager: true });
-  const sources = import.meta.glob("../../examples/**/*.astro", { query: "?raw", import: "default", eager: true });
 
   return Object.keys(examples).map((key) => {
     // Extract topic/name from path like "../../examples/core/events.astro"
@@ -25,7 +25,7 @@ export async function getStaticPaths() {
       params: { id },
       props: {
         Component: (examples[key] as { default: any }).default,
-        source: sources[key] ?? "",
+        source: EXAMPLE_SOURCES[id],
       },
     };
   });

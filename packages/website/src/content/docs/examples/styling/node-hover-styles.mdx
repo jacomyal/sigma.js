@@ -1,0 +1,15 @@
+---
+title: Larger nodes on hover
+description: Change the size of the hovered node, show its label and bring it to the front, with a conditional style.
+sidebar:
+  label: Node hover styles
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Hover a node: it grows, shows its label and moves above the others. There is no event to listen to: sigma.js sets the `isHovered` state, and a style rule with `whenState` reacts to it.
+
+The same rule works with the other built-in states, and with [your own](/reference/state-flags/).
+
+<ExamplePage id="styling/node-hover-styles" />

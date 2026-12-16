@@ -1,0 +1,15 @@
+---
+title: Mouse and touch events, logged live
+description: See which events sigma.js sends when you hover, click, double-click or scroll on nodes, edges, labels and the stage.
+sidebar:
+  label: Events
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Move the mouse over the graph, click and scroll: each event is logged with the node, edge or position it is about.
+
+Edge events are off by default, as they have a cost: `enableEdgeEvents` turns them on. `nodeLabelEvents` and `edgeLabelEvents` do the same for labels. `edgePickingPadding` makes thin edges easier to hover.
+
+<ExamplePage id="core/events" />

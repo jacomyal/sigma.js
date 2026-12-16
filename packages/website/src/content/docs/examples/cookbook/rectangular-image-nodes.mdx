@@ -1,0 +1,15 @@
+---
+title: Rectangular nodes with images
+description: Draw nodes as rounded rectangles that follow the proportions of their images.
+sidebar:
+  label: Rectangular images
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Each node takes the proportions of its image, thanks to `sdfRectangle`, which reads the `aspectRatio` of the node. `objectFit` says how the image fills the shape: `"contain"` shows all of it, `"cover"` fills the rectangle.
+
+Use it for photos, screenshots or logos that do not fit in a circle.
+
+<ExamplePage id="cookbook/rectangular-image-nodes" />

@@ -1,0 +1,59 @@
+---
+/**
+ * The content of an example's own page, after its text: the live result, the
+ * guides that embed it, and the full source code.
+ */
+import { Code } from "astro-expressive-code/components";
+import { Icon } from "astro-icon/components";
+
+import { EXAMPLE_SOURCES, exampleSourceUrl, getExamplePages } from "../examples";
+
+interface Props {
+  // Must match a file at src/examples/{id}.astro:
+  id: string;
+}
+
+const { id } = Astro.props;
+const source = EXAMPLE_SOURCES[id];
+if (!source) throw new Error(`Unknown example: ${id}`);
+const { guides } = await getExamplePages(id);
+---
+
+<div class="wide">
+  <div class="sigma-example not-content" style="--panel-height: 600px">
+    <div class="sigma-example-result">
+      <iframe src={`/embed/${id}/?stage-only&controls`} title={`sigma.js example: ${id}`}></iframe>
+    </div>
+  </div>
+</div>
+
+{
+  guides.length > 0 && (
+    <>
+      <h2>Related guides</h2>
+      <ul>
+        {guides.map((guide) => (
+          <li>
+            <a href={guide.url}>{guide.title}</a>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+<h2>Source code</h2>
+<div class="wide">
+  <div class="sigma-example not-content" style="--panel-height: auto">
+    <div class="sigma-example-source">
+      <Code code={source} lang="astro" />
+    </div>
+    <div class="example-toolbar">
+      <div class="example-toolbar-links">
+        <a href={exampleSourceUrl(id)} target="_blank" rel="noopener">
+          <Icon name="ph:github-logo-bold" class="toolbar-link-icon" />View source
+        </a>
+      </div>
+    </div>
+  </div>
+</div>

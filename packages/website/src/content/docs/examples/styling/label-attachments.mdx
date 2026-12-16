@@ -1,0 +1,15 @@
+---
+title: Info cards under labels on hover
+description: Show extra information below the label of the hovered node, drawn as SVG.
+sidebar:
+  label: Label attachments
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Hover a node: its type and its cluster appear below its label. A function receives the node and returns an SVG image, and sigma.js draws it with the rest of the graph.
+
+The function is declared in `primitives.nodes.labelAttachments`. The `labelAttachment` style then says when to show it: here, when the node is hovered.
+
+<ExamplePage id="styling/label-attachments" />

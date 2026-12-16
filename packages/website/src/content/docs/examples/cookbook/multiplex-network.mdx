@@ -1,0 +1,15 @@
+---
+title: Several types of relations in one network
+description: Show marriages and business ties between Florentine families, as solid and dashed parallel edges.
+sidebar:
+  label: Multiplex network
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+These 16 families of Renaissance Florence were tied by marriages and by business. Some pairs have both, so the graph accepts several edges between two nodes, and `parallelPath: "curved"` spreads them.
+
+`matchData` styles each type of relation: solid lines for marriages, dashes for business. Node sizes show the wealth of each family. You can drag the nodes, with a force layout running.
+
+<ExamplePage id="cookbook/multiplex-network" />

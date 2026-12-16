@@ -80,9 +80,17 @@ export async function convertPage(html: string, site: URL) {
 
 interface SidebarItem {
   slug?: string;
+  autogenerate?: { directory: string };
   items?: SidebarItem[];
 }
-const slugs = ({ slug, items = [] }: SidebarItem): string[] => (slug ? [slug] : items.flatMap(slugs));
+async function slugs({ slug, autogenerate, items = [] }: SidebarItem, dir: URL): Promise<string[]> {
+  if (slug) return [slug];
+  if (autogenerate) {
+    const { directory } = autogenerate;
+    return (await fs.readdir(new URL(`${directory}/`, dir))).sort().map((name) => `${directory}/${name}`);
+  }
+  return (await Promise.all(items.map((item) => slugs(item, dir)))).flat();
+}
 
 export function llmsTxt(): AstroIntegration {
   let site: URL;
@@ -96,7 +104,7 @@ export function llmsTxt(): AstroIntegration {
         const sections = [INTRO];
         for (const group of DOCS_SIDEBAR) {
           const links: string[] = [];
-          for (const slug of slugs(group)) {
+          for (const slug of await slugs(group, dir)) {
             const file = new URL(`${slug}/index.html`, dir);
             const html = await fs.readFile(file, "utf8");
             const page = await convertPage(html, site);

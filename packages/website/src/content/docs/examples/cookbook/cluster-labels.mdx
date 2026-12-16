@@ -1,0 +1,15 @@
+---
+title: HTML labels for clusters
+description: Place HTML labels at the center of each cluster, and keep them in place when the camera moves.
+sidebar:
+  label: Cluster labels
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Each country has a large label, drawn in HTML above the graph. The code computes the center of each cluster, converts it to screen pixels with `graphToViewport`, and updates it after each render.
+
+Edges use a gradient, from the color of their source to the color of their target, and are transparent in the middle. Clusters stay readable despite the number of edges.
+
+<ExamplePage id="cookbook/cluster-labels" />

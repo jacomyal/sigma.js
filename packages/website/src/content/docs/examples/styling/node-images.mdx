@@ -1,0 +1,15 @@
+---
+title: Nodes with pictures
+description: Draw an image inside each node with @sigma/node-image, with a placeholder for nodes that have none.
+sidebar:
+  label: Node images
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Each node shows the picture from its `image` attribute. The last one has no picture, so it uses the default value of this variable: a placeholder.
+
+`layerImage` is drawn above `layerFill`, so the color of the node shows behind transparent images.
+
+<ExamplePage id="styling/node-images" />

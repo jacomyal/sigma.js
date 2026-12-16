@@ -1,0 +1,15 @@
+---
+title: Pictures with a double border
+description: Combine a fill, an image and two borders on the same nodes.
+sidebar:
+  label: Images with borders
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Nodes are drawn layer by layer, from back to front: a grey fill, then the image, then a dark border and a white one. The last part of `layerBorder` is transparent, to let the image show.
+
+All the layers end up in a single WebGL program, so there is no need to write a custom one for such a mix.
+
+<ExamplePage id="styling/node-layers-composed" />

@@ -1,0 +1,15 @@
+---
+title: Airports on a Leaflet map
+description: Draw a network of 3,000 airports and 37,000 routes over a Leaflet map, with @sigma/layer-leaflet.
+sidebar:
+  label: Leaflet map
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+`bindLeafletLayer` adds a map under the graph, and keeps both in sync when users zoom and pan. `getNodeLatLng` says where to read the latitude and the longitude of each node.
+
+The `x` and `y` of the nodes are not used, so they are set to 0. Node sizes show how many routes each airport has.
+
+<ExamplePage id="map-layers/leaflet-basic" />

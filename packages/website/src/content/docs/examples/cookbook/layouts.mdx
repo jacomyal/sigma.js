@@ -1,0 +1,15 @@
+---
+title: Switch between layouts with animations
+description: Move between random, circular and ForceAtlas2 layouts, with animated transitions.
+sidebar:
+  label: Layouts
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Use the buttons to change the layout. Random and circular positions are computed at once, and `animateNodes` moves the nodes to them. ForceAtlas2 is different: it runs in a web worker and updates positions until you stop it.
+
+Always stop one before starting the other, as they would both move the nodes.
+
+<ExamplePage id="cookbook/layouts" />
