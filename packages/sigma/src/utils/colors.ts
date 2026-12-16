@@ -185,10 +185,13 @@ export function parseColor(val: string): RGBAColor {
 
   // Handling hexadecimal notation
   if (val[0] === "#") {
-    if (val.length === 4) {
+    if (val.length === 4 || val.length === 5) {
       r = parseInt(val.charAt(1) + val.charAt(1), 16);
       g = parseInt(val.charAt(2) + val.charAt(2), 16);
       b = parseInt(val.charAt(3) + val.charAt(3), 16);
+      if (val.length === 5) {
+        a = parseInt(val.charAt(4) + val.charAt(4), 16) / 255;
+      }
     } else {
       r = parseInt(val.charAt(1) + val.charAt(2), 16);
       g = parseInt(val.charAt(3) + val.charAt(4), 16);
