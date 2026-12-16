@@ -28,6 +28,14 @@ describe("parseColor", () => {
     expect(parseColor("#000")).toEqual({ r: 0, g: 0, b: 0, a: 1 });
   });
 
+  test("it should parse 4-digit hex colors with alpha", () => {
+    expect(parseColor("#f008")).toEqual({ r: 255, g: 0, b: 0, a: 136 / 255 });
+    expect(parseColor("#0f08")).toEqual({ r: 0, g: 255, b: 0, a: 136 / 255 });
+    expect(parseColor("#00f8")).toEqual({ r: 0, g: 0, b: 255, a: 136 / 255 });
+    expect(parseColor("#abcd")).toEqual({ r: 170, g: 187, b: 204, a: 221 / 255 });
+    expect(parseColor("#0000")).toEqual({ r: 0, g: 0, b: 0, a: 0 });
+  });
+
   test("it should parse 8-digit hex colors with alpha", () => {
     expect(parseColor("#ff0000ff")).toEqual({ r: 255, g: 0, b: 0, a: 1 });
     expect(parseColor("#ff000080")).toEqual({ r: 255, g: 0, b: 0, a: 128 / 255 });
