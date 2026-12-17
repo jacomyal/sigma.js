@@ -56,6 +56,26 @@ describe("parseColor", () => {
     expect(parseColor("rgba(128, 64, 32, 0.75)")).toEqual({ r: 128, g: 64, b: 32, a: 0.75 });
   });
 
+  test("it should parse rgb()/rgba() notation with percentage channels", () => {
+    expect(parseColor("rgb(100%, 0%, 0%)")).toEqual({ r: 255, g: 0, b: 0, a: 1 });
+    expect(parseColor("rgb(50%, 50%, 50%)")).toEqual({ r: 128, g: 128, b: 128, a: 1 });
+    expect(parseColor("rgba(100%, 0%, 0%, 50%)")).toEqual({ r: 255, g: 0, b: 0, a: 0.5 });
+    expect(parseColor("rgba(255, 0, 0, 50%)")).toEqual({ r: 255, g: 0, b: 0, a: 0.5 });
+  });
+
+  test("it should parse modern space-separated rgb() notation", () => {
+    expect(parseColor("rgb(255 0 0)")).toEqual({ r: 255, g: 0, b: 0, a: 1 });
+    expect(parseColor("rgb(255 0 0 / 0.5)")).toEqual({ r: 255, g: 0, b: 0, a: 0.5 });
+    expect(parseColor("rgba(255 0 0 / 50%)")).toEqual({ r: 255, g: 0, b: 0, a: 0.5 });
+    expect(parseColor("rgb(100% 0% 0% / 50%)")).toEqual({ r: 255, g: 0, b: 0, a: 0.5 });
+  });
+
+  test("it should clamp out-of-range rgb() channels and alpha", () => {
+    expect(parseColor("rgb(300, -10, 0)")).toEqual({ r: 255, g: 0, b: 0, a: 1 });
+    expect(parseColor("rgba(255, 0, 0, 2)")).toEqual({ r: 255, g: 0, b: 0, a: 1 });
+    expect(parseColor("rgb(120% 0% 0% / 150%)")).toEqual({ r: 255, g: 0, b: 0, a: 1 });
+  });
+
   test("it should parse named CSS colors", () => {
     expect(parseColor("red")).toEqual({ r: 255, g: 0, b: 0, a: 1 });
     expect(parseColor("green")).toEqual({ r: 0, g: 128, b: 0, a: 1 });

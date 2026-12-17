@@ -160,8 +160,33 @@ const INT8 = new Int8Array(4);
 const INT32 = new Int32Array(INT8.buffer, 0, 1);
 const FLOAT32 = new Float32Array(INT8.buffer, 0, 1);
 
-const RGBA_TEST_REGEX = /^\s*rgba?\s*\(/;
-const RGBA_EXTRACT_REGEX = /^\s*rgba?\s*\(\s*([0-9]*)\s*,\s*([0-9]*)\s*,\s*([0-9]*)(?:\s*,\s*(.*)?)?\)\s*$/;
+const RGBA_TEST_REGEX = /^\s*rgba?\s*\(/i;
+// A channel or alpha value: a number (e.g. "255", "0.5", ".5") or a percentage (e.g. "100%")
+const RGBA_VALUE = String.raw`[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)%?`;
+// Legacy comma-separated notation: rgb(255, 0, 0), rgba(100%, 0%, 0%, 50%)
+const RGBA_LEGACY_REGEX = new RegExp(
+  String.raw`^\s*rgba?\(\s*(${RGBA_VALUE})\s*,\s*(${RGBA_VALUE})\s*,\s*(${RGBA_VALUE})(?:\s*,\s*(${RGBA_VALUE}))?\s*\)\s*$`,
+  "i",
+);
+// Modern space-separated notation: rgb(255 0 0), rgb(100% 0% 0% / 50%)
+const RGBA_MODERN_REGEX = new RegExp(
+  String.raw`^\s*rgba?\(\s*(${RGBA_VALUE})\s+(${RGBA_VALUE})\s+(${RGBA_VALUE})(?:\s*/\s*(${RGBA_VALUE}))?\s*\)\s*$`,
+  "i",
+);
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+function parseRGBChannel(value: string): number {
+  if (value.endsWith("%")) return Math.round((clamp(parseFloat(value), 0, 100) / 100) * 255);
+  return Math.round(clamp(parseFloat(value), 0, 255));
+}
+
+function parseAlpha(value: string): number {
+  if (value.endsWith("%")) return clamp(parseFloat(value), 0, 100) / 100;
+  return clamp(parseFloat(value), 0, 1);
+}
 
 type RGBAColor = { r: number; g: number; b: number; a: number };
 
@@ -204,13 +229,13 @@ export function parseColor(val: string): RGBAColor {
 
   // Handling rgb notation
   else if (RGBA_TEST_REGEX.test(val)) {
-    const match = val.match(RGBA_EXTRACT_REGEX);
+    const match = val.match(RGBA_LEGACY_REGEX) || val.match(RGBA_MODERN_REGEX);
     if (match) {
-      r = +match[1];
-      g = +match[2];
-      b = +match[3];
+      r = parseRGBChannel(match[1]);
+      g = parseRGBChannel(match[2]);
+      b = parseRGBChannel(match[3]);
 
-      if (match[4]) a = +match[4];
+      if (match[4]) a = parseAlpha(match[4]);
     }
   }
 
