@@ -1,0 +1,115 @@
+# sigma.js
+
+> Sigma.js is an open source JavaScript library that renders and explores large graphs (hundreds of thousands of nodes and edges) in the browser, with WebGL. It draws graphs from graphology, its data model.
+
+Install it with `npm install sigma graphology`. These pages cover v4: to port v3 code, read the [migration guide](https://www.sigmajs.org/how-to/technical/migration-v3-v4/index.md). For the full API, read the TypeScript types shipped in the npm packages.
+
+## Get started
+
+- [Quickstart](https://www.sigmajs.org/get-started/quickstart/index.md): Install sigma.js and render your first graph.
+- [Load a dataset](https://www.sigmajs.org/get-started/load-a-dataset/index.md): Load a JSON dataset of over 2,000 Wikipedia concepts, and render it as a graph.
+- [Style the graph](https://www.sigmajs.org/get-started/style-the-graph/index.md): Map raw node and edge data to colors and sizes with sigma's styles, instead of storing them in the graph.
+- [Add interactivity](https://www.sigmajs.org/get-started/add-interactivity/index.md): Highlight a node's neighbors on hover.
+
+## How-to guides
+
+- [Node colors and sizes](https://www.sigmajs.org/how-to/nodes/colors-sizes/index.md): Map node colors and sizes to your data with styles, then change them on hover or selection, and handle transparency.
+- [Node shapes](https://www.sigmajs.org/how-to/nodes/shapes/index.md): Draw nodes as circles, squares, triangles, diamonds or rectangles, or write your own shape.
+- [Node fill layers](https://www.sigmajs.org/how-to/nodes/fill-layers/index.md): Combine fill layers to draw node borders, images, pictograms and pie charts, all in a single WebGL program.
+- [Node backdrops](https://www.sigmajs.org/how-to/nodes/backdrops/index.md): Draw a shape with a fill, border and shadow behind a node and its label, to make it stand out.
+- [Edge paths and colors](https://www.sigmajs.org/how-to/edges/types-colors/index.md): Draw straight, curved or step edges, and color them from your data or from their source and target nodes.
+- [Edge fill layers](https://www.sigmajs.org/how-to/edges/fill-layers/index.md): Draw plain, dashed or gradient edges, and combine these fill layers.
+- [Edge extremities](https://www.sigmajs.org/how-to/edges/extremities/index.md): Draw arrows, bars, circles, diamonds or squares at the ends of edges, for instance to show the direction of a graph.
+- [Parallel edges and self-loops](https://www.sigmajs.org/how-to/edges/parallel-edges-self-loops/index.md): Spread several edges between the same two nodes, and draw edges that link a node to itself.
+- [Label styles and positioning](https://www.sigmajs.org/how-to/labels/styles-positioning/index.md): Set the font, color, position, background and visibility of node and edge labels.
+- [Label attachments](https://www.sigmajs.org/how-to/labels/attachments/index.md): Show custom SVG or Canvas content next to a node's label, such as a tooltip or an info card.
+- [Interactions and events](https://www.sigmajs.org/how-to/interactivity/interactions-events/index.md): What users can do by default with a mouse or on a touch screen, and how to listen to node, edge and stage events.
+- [Hover and search highlight](https://www.sigmajs.org/how-to/interactivity/hover-search/index.md): How to highlight a node's neighborhood on hover and filter nodes with a search field.
+- [Drag and drop](https://www.sigmajs.org/how-to/interactivity/drag-drop/index.md): Let users drag nodes, one or several at a time, with a force layout or snapping to a grid.
+- [Camera and viewport](https://www.sigmajs.org/how-to/interactivity/camera-viewport/index.md): Limit zoom and panning, animate the camera, fit it to some nodes, and convert between graph and screen coordinates.
+- [Geographic map layers](https://www.sigmajs.org/how-to/layers/map-layers/index.md): How to overlay sigma on Leaflet or MapLibre maps.
+- [Custom WebGL layers](https://www.sigmajs.org/how-to/layers/webgl-layers/index.md): Draw contours around groups of nodes, heatmaps and other custom WebGL layers behind a graph.
+- [Synchronize custom HTML/SVG elements](https://www.sigmajs.org/how-to/layers/sync-html-svg/index.md): Place HTML or SVG elements, such as cluster labels, at graph positions and keep them in sync with the camera.
+- [Load graph data](https://www.sigmajs.org/how-to/technical/loading-data/index.md): How to load graph data from GEXF, CSV, and JSON files.
+- [Custom size handling](https://www.sigmajs.org/how-to/technical/custom-sizes/index.md): How to customize how sigma handles node and edge sizes relative to zoom and positions.
+- [Export as image](https://www.sigmajs.org/how-to/technical/export-image/index.md): How to export a graph as a PNG or JPEG image, with custom dimensions and styles.
+- [Improve rendering performances](https://www.sigmajs.org/how-to/technical/performance/index.md): Practical advice to render very large graphs faster with sigma.js.
+- [Integrate with a framework](https://www.sigmajs.org/how-to/technical/framework-integration/index.md): How to use sigma.js in React, Vue, Angular, or any other component framework.
+- [Migrating from v3 to v4](https://www.sigmajs.org/how-to/technical/migration-v3-v4/index.md): What changed between sigma.js v3 and v4, and how to migrate.
+
+## Concepts
+
+- [Styles and primitives](https://www.sigmajs.org/concepts/styles-and-primitives/index.md): The v4 declarative system for controlling how nodes and edges look.
+- [Lifecycle](https://www.sigmajs.org/concepts/lifecycle/index.md): How a sigma instance is created, renders, and is destroyed.
+- [Rendering](https://www.sigmajs.org/concepts/rendering/index.md): How sigma uses WebGL to render nodes and edges.
+- [Depth and z-order](https://www.sigmajs.org/concepts/depth-and-z-order/index.md): How sigma decides what is painted on top of what.
+- [Coordinate systems](https://www.sigmajs.org/concepts/coordinate-systems/index.md): How sigma transforms coordinates from graph space to screen pixels.
+- [Node and edge sizes](https://www.sigmajs.org/concepts/sizes/index.md): How sigma handles node and edge sizing, and how to customize it.
+
+## Reference
+
+- [Sigma API](https://www.sigmajs.org/reference/sigma-api/index.md): Constructor and methods of the Sigma class: rendering, states, coordinates, styles, settings and camera.
+- [Camera API](https://www.sigmajs.org/reference/camera-api/index.md): Read, update and animate the sigma.js camera: state, methods, easing options and events.
+- [Settings](https://www.sigmajs.org/reference/settings/index.md): All sigma.js settings, with their types and default values: camera, interactions, sizes, labels, performance and debug.
+- [Events reference](https://www.sigmajs.org/reference/events/index.md): Complete list of all sigma.js events and their payloads.
+- [Style properties](https://www.sigmajs.org/reference/style-properties/index.md): All the style properties of nodes, edges and the stage: position, size, color, opacity, labels, backdrops and order.
+- [Style value types](https://www.sigmajs.org/reference/style-value-types/index.md): All the ways to write a style value: literals, attributes, categorical and numerical scales, functions and conditions.
+- [Primitives schema](https://www.sigmajs.org/reference/primitives-schema/index.md): All the options to declare node shapes, edge paths, fill layers, extremities, labels and depth layers.
+- [State flags](https://www.sigmajs.org/reference/state-flags/index.md): Built-in state flags of nodes, edges and the graph, how to read and update them, and how to add your own.
+- [Browser bundle](https://www.sigmajs.org/reference/browser-bundle/index.md): Load sigma.js from a CDN with a script tag, without a package manager, and what this bundle includes.
+
+## Comparisons
+
+- [Comparison with other JavaScript graph libraries](https://www.sigmajs.org/compare/index.md): How sigma.js compares with cosmos.gl, Cytoscape.js, G6, force-graph and vis-network: what it does best, its limits, and when another library fits better.
+- [Feature comparison of graph libraries](https://www.sigmajs.org/compare/feature-comparison/index.md): Feature table of sigma.js, cosmos.gl, Cytoscape.js, G6, force-graph and vis-network: rendering, scale, styling, labels, layouts, license and bundle size.
+- [Live comparison with cosmos.gl](https://www.sigmajs.org/compare/live-comparison/index.md): Run sigma.js and cosmos.gl side by side in your browser, on the same real-world graphs (up to 2M edges), with their GPU force layouts.
+
+## Examples
+
+- [All examples](https://www.sigmajs.org/examples/index.md): Interactive sigma.js examples with their source code: styles, labels, interactions, layouts, maps, WebGL layers and more.
+- [Limits on zoom, panning and rotation](https://www.sigmajs.org/examples/core/camera-control/index.md): Turn camera zoom, panning and rotation on or off, and limit how far users can go.
+- [How sizes react to zoom and rescaling](https://www.sigmajs.org/examples/core/custom-sizes/index.md): Compare the sigma.js settings that control node and edge sizes: autoRescale, itemSizesReference and zoomToSizeRatioFunction.
+- [Draggable nodes with a force layout](https://www.sigmajs.org/examples/core/drag-drop/index.md): Drag nodes while a force layout runs: the dragged node is pinned, its neighbors follow, and some nodes are locked.
+- [Mouse and touch events, logged live](https://www.sigmajs.org/examples/core/events/index.md): See which events sigma.js sends when you hover, click, double-click or scroll on nodes, edges, labels and the stage.
+- [Real networks laid out on the GPU](https://www.sigmajs.org/examples/core/fa2-gpu-datasets/index.md): Run ForceAtlas2 on the GPU, on real networks of up to 2 million edges, in the browser.
+- [ForceAtlas2 on the GPU](https://www.sigmajs.org/examples/core/fa2-gpu-layout/index.md): Generate a random graph with clusters, and watch ForceAtlas2 untangle it on the GPU, with a frame rate meter.
+- [Search field and hover highlight](https://www.sigmajs.org/examples/core/hover-search/index.md): Search nodes by label, move the camera to the result, and highlight a node's neighbors on hover.
+- [A large random graph with clusters](https://www.sigmajs.org/examples/core/large-graph/index.md): Generate a graph of thousands of nodes and edges, place its clusters with circle packing, and run ForceAtlas2 in a web worker.
+- [Drag a selection, with a grid](https://www.sigmajs.org/examples/core/multi-node-drag/index.md): Select several nodes, drag them together, and snap their positions to a grid.
+- [Fit the view to some nodes](https://www.sigmajs.org/examples/core/viewport-utilities/index.md): Move the camera to show a community, and count the nodes that are visible on screen, with @sigma/utils.
+- [Transparent nodes and edges](https://www.sigmajs.org/examples/styling/alpha-blending/index.md): Use opacity or semi-transparent colors on nodes and edges, to keep a dense graph readable.
+- [Backdrops behind nodes and labels](https://www.sigmajs.org/examples/styling/backdrop-styles/index.md): Draw a box with a border, a shadow and rounded corners behind a node and its label.
+- [A custom node shape, with a heart](https://www.sigmajs.org/examples/styling/custom-node-shape/index.md): Write your own node shape in GLSL, as a signed distance function, and use it along with the built-in ones.
+- [Arrows and other edge ends](https://www.sigmajs.org/examples/styling/edge-extremities/index.md): All the built-in edge extremities (arrow, circle, diamond, bar, square), on straight and curved edges.
+- [Edge label positions and backgrounds](https://www.sigmajs.org/examples/styling/edge-label-styles/index.md): Place labels on, above or below straight and curved edges, with a text border or a background.
+- [Curved, dashed and gradient edges](https://www.sigmajs.org/examples/styling/edge-styles/index.md): Combine edge paths (straight, curved, step, S-shaped) with gradients, dashes and arrows.
+- [Info cards under labels on hover](https://www.sigmajs.org/examples/styling/label-attachments/index.md): Show extra information below the label of the hovered node, drawn as SVG.
+- [Label sizes, fonts and angles](https://www.sigmajs.org/examples/styling/label-rendering/index.md): Draw node labels in many sizes, in two fonts and at any angle, and check that they stay sharp.
+- [Label positions around nodes](https://www.sigmajs.org/examples/styling/label-styles/index.md): Place node labels on the right, on the left, above, below or over nodes of any shape.
+- [Nodes with borders](https://www.sigmajs.org/examples/styling/node-borders/index.md): Add a colored border to nodes with @sigma/node-border, with a color that comes from each node.
+- [Node colors and sizes from data](https://www.sigmajs.org/examples/styling/node-colors-sizes/index.md): Map a category to a color and a number to a size, with sigma.js styles.
+- [Larger nodes on hover](https://www.sigmajs.org/examples/styling/node-hover-styles/index.md): Change the size of the hovered node, show its label and bring it to the front, with a conditional style.
+- [Nodes with pictures](https://www.sigmajs.org/examples/styling/node-images/index.md): Draw an image inside each node with @sigma/node-image, with a placeholder for nodes that have none.
+- [Pictures with a double border](https://www.sigmajs.org/examples/styling/node-layers-composed/index.md): Combine a fill, an image and two borders on the same nodes.
+- [Nodes as pie charts](https://www.sigmajs.org/examples/styling/node-piecharts/index.md): Show several values in each node, as the slices of a pie chart, with @sigma/node-piechart.
+- [Circle, square, triangle and diamond nodes](https://www.sigmajs.org/examples/styling/node-shapes/index.md): Draw nodes with different shapes in the same graph, and choose each node's shape from its data.
+- [Several edges between two nodes](https://www.sigmajs.org/examples/styling/parallel-edges/index.md): Spread parallel edges as curves, so that they do not overlap, with or without arrows.
+- [Edges from a node to itself](https://www.sigmajs.org/examples/styling/self-loops/index.md): Draw self-loops with arrows, dashes, and your own angles and widths, and several loops on the same node.
+- [A bipartite network of diseases and genes](https://www.sigmajs.org/examples/cookbook/bipartite-network/index.md): Tell two types of nodes apart with their own shapes, fonts and label positions, and save the result as a PNG.
+- [HTML labels for clusters](https://www.sigmajs.org/examples/cookbook/cluster-labels/index.md): Place HTML labels at the center of each cluster, and keep them in place when the camera moves.
+- [A network made from a CSV table](https://www.sigmajs.org/examples/cookbook/csv-to-network/index.md): Parse a CSV file with Papa Parse, link institutions to their subjects, compute a layout, and render the network.
+- [Export the graph as PNG or JPEG](https://www.sigmajs.org/examples/cookbook/export-image/index.md): Save the current view, or the whole graph, as a PNG or JPEG file with @sigma/export-image.
+- [Edge labels without node labels](https://www.sigmajs.org/examples/cookbook/independent-edge-labels/index.md): Show labels on edges when nodes have none, on the votes of the Eurovision 2023 final.
+- [Switch between layouts with animations](https://www.sigmajs.org/examples/cookbook/layouts/index.md): Move between random, circular and ForceAtlas2 layouts, with animated transitions.
+- [Linked data (JSON-LD) as a graph](https://www.sigmajs.org/examples/cookbook/load-rdf/index.md): Turn a JSON-LD document into a graph: objects and values become nodes, and properties become edges.
+- [Several types of relations in one network](https://www.sigmajs.org/examples/cookbook/multiplex-network/index.md): Show marriages and business ties between Florentine families, as solid and dashed parallel edges.
+- [Rectangular nodes with images](https://www.sigmajs.org/examples/cookbook/rectangular-image-nodes/index.md): Draw nodes as rounded rectangles that follow the proportions of their images.
+- [Airports on a Leaflet map](https://www.sigmajs.org/examples/map-layers/leaflet-basic/index.md): Draw a network of 3,000 airports and 37,000 routes over a Leaflet map, with @sigma/layer-leaflet.
+- [GeoJSON and markers on a Leaflet map](https://www.sigmajs.org/examples/map-layers/leaflet-geojson/index.md): Add a GeoJSON line and a marker to the Leaflet map under a graph, and convert clicks to coordinates.
+- [Another map background with Leaflet](https://www.sigmajs.org/examples/map-layers/leaflet-tilelayer/index.md): Use your own tiles under a graph with Leaflet: here, a light background from CARTO.
+- [Airports on a MapLibre map](https://www.sigmajs.org/examples/map-layers/maplibre-basic/index.md): Draw a network of 3,000 airports and 37,000 routes over a MapLibre vector map, with @sigma/layer-maplibre.
+- [GeoJSON and markers on a MapLibre map](https://www.sigmajs.org/examples/map-layers/maplibre-geojson/index.md): Add a GeoJSON line and a marker to the MapLibre map under a graph, and convert clicks to coordinates.
+- [A custom MapLibre style](https://www.sigmajs.org/examples/map-layers/maplibre-styles/index.md): Choose what the map under a graph shows, and in which colors, with a MapLibre style.
+- [A heatmap under the graph](https://www.sigmajs.org/examples/webgl-layers/heatmap/index.md): Draw a heatmap of the nodes behind a graph, weighted by their degree, with optional shading.
+- [Contours around communities](https://www.sigmajs.org/examples/webgl-layers/highlight-group/index.md): Draw a colored contour around each community of a graph, and turn them on and off.
+- [Contour lines with several levels](https://www.sigmajs.org/examples/webgl-layers/multi-levels/index.md): Draw nested contour levels around the nodes, like the elevation lines of a map.
