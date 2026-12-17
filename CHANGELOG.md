@@ -1,5 +1,11 @@
 # sigma.js - changelog:
 
+## 4.1.2
+
+### Bug fixes
+
+- [#1571](https://github.com/jacomyal/sigma.js/pull/1571) - Fixes parsing of 4-digit hex colors (`#RGBA`)
+
 ## 4.1.1
 
 ### Bug fixes
