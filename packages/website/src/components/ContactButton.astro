@@ -1,0 +1,36 @@
+---
+/**
+ * Link to write to OuestWare, with the look of the homepage's main button.
+ */
+import { Icon } from "astro-icon/components";
+
+const EMAIL = "contact@ouestware.com";
+---
+
+<p class="contact not-content">
+  <a href={`mailto:${EMAIL}`}><Icon name="ph:envelope-simple-bold" class="icon" /> Write to {EMAIL}</a>
+</p>
+
+<style>
+  .contact {
+    margin-top: 2rem;
+  }
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    padding: 0.8em 1.4em;
+    background: var(--sl-color-text-accent);
+    color: var(--sl-color-black);
+    font-family: Hauora, Roboto, Arial, sans-serif;
+    text-decoration: none;
+    transition: opacity ease-out 300ms;
+  }
+  a:hover {
+    opacity: 0.7;
+  }
+  .icon {
+    width: 1.2em;
+    height: 1.2em;
+  }
+</style>

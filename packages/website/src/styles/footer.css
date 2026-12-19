@@ -34,11 +34,15 @@
   padding-inline: 1.2em 1.4em;
   font-size: inherit;
 }
+/* Flex, so that the space after the icon is not underlined */
+.splash footer li a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+}
 .splash .footer-icon {
   width: 1em;
   height: 1em;
-  vertical-align: text-bottom;
-  margin-right: 0.2em;
 }
 
 @media (max-width: 768px) {

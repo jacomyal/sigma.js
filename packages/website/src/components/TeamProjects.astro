@@ -1,0 +1,66 @@
+---
+/**
+ * Applications made by OuestWare with sigma.js. Images only show the graphs, not the interfaces around, to stay quiet.
+ */
+import { Image } from "astro:assets";
+
+import bibliograph from "../assets/professional-services/bibliograph.png";
+import conspiracyWatch from "../assets/professional-services/conspiracy-watch.png";
+import gephiLite from "../assets/professional-services/gephi-lite.png";
+import retina from "../assets/professional-services/retina.png";
+
+const PROJECTS = [
+  { name: "Gephi Lite", url: "https://gephi.org/gephi-lite", image: gephiLite },
+  { name: "Retina", url: "https://ouestware.gitlab.io/retina", image: retina },
+  {
+    name: "Conspiracy Watch",
+    url: "https://www.conspiracywatch.info/conspiracy-map-methodologie",
+    image: conspiracyWatch,
+  },
+  { name: "Bibliograph", url: "https://github.com/tommv/bibliograph/", image: bibliograph },
+];
+---
+
+<div class="projects not-content">
+  {
+    PROJECTS.map(({ name, url, image }) => (
+      <a href={url}>
+        <Image src={image} alt="" widths={[240, 480]} sizes="(max-width: 50rem) 50vw, 11rem" />
+        <span>{name}</span>
+      </a>
+    ))
+  }
+</div>
+
+<style>
+  .projects {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    margin-block: 1.5rem 2.5rem;
+  }
+  .projects a {
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-sm);
+    text-align: center;
+    text-decoration: none;
+  }
+  .projects a:hover {
+    color: var(--sl-color-text-accent);
+  }
+  .projects img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
+    margin-bottom: 0.4rem;
+    border: var(--border);
+  }
+
+  @media (max-width: 50rem) {
+    .projects {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+</style>

@@ -1,0 +1,25 @@
+---
+title: How to cite sigma.js
+sidebar:
+  label: Cite sigma.js
+description: "Cite sigma.js in a publication: DOI, formatted reference and BibTeX entry."
+---
+
+import { Code } from "@astrojs/starlight/components";
+
+import { BIBTEX, DOI, DOI_URL, REFERENCE } from "../../../citation";
+
+If you use sigma.js in a publication, please cite it with its DOI: <a href={DOI_URL}>{DOI}</a>.
+
+## Reference
+
+> {REFERENCE.authors} ({REFERENCE.year}). _{REFERENCE.title}_ [Computer software]. Zenodo. <a href={DOI_URL}>{DOI_URL}</a>
+
+## BibTeX
+
+<Code lang="bibtex" code={BIBTEX} />
+
+## Citing a specific version
+
+The DOI above covers all versions of sigma.js. <a href={DOI_URL}>Its Zenodo page</a> lists them, with a DOI for each: pick the
+one of the version you used.

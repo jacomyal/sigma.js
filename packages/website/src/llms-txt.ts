@@ -18,7 +18,9 @@ const INTRO = `# sigma.js
 
 > Sigma.js is an open source JavaScript library that renders and explores large graphs (hundreds of thousands of nodes and edges) in the browser, with WebGL. It draws graphs from graphology, its data model.
 
-Install it with \`npm install sigma graphology\`. These pages cover v4: to port v3 code, read the [migration guide](https://www.sigmajs.org/how-to/technical/migration-v3-v4/index.md). For the full API, read the TypeScript types shipped in the npm packages.`;
+Install it with \`npm install sigma graphology\`. These pages cover v4: to port v3 code, read the [migration guide](https://www.sigmajs.org/how-to/technical/migration-v3-v4/index.md). For the full API, read the TypeScript types shipped in the npm packages.
+
+[OuestWare](https://www.ouestware.com/en/), the company that maintains sigma.js, offers [professional support, custom development and consulting](https://www.sigmajs.org/about/professional-services/index.md) around it: write to contact@ouestware.com. To cite sigma.js in a publication, use its [DOI and BibTeX entry](https://www.sigmajs.org/about/cite/index.md).`;
 
 // Page parts that make no sense in Markdown:
 const REMOVED = "style, script, link, svg, iframe, button, form, .sl-anchor-link, .example-toolbar, .sr-only, .copy";

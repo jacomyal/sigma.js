@@ -113,6 +113,10 @@ export const DOCS_SIDEBAR = [
     collapsed: true,
     items: [{ slug: "examples", label: "All examples" }, ...EXAMPLES_SIDEBAR],
   },
+  {
+    label: "About",
+    items: [{ slug: "about/professional-services" }, { slug: "about/cite" }],
+  },
 ];
 
 export const CONTRIBUTING_SIDEBAR = {
