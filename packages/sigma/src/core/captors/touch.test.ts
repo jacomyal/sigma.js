@@ -193,6 +193,25 @@ describe("Sigma multi-touch release", () => {
     expect(sigma.getGraphState().isPanning).toBe(false);
     expect(sigma.getGraphState().isIdle).toBe(true);
   });
+
+  test<SigmaTestContext>("a pinch released without moving is not a tap", async ({ sigma, target }) => {
+    const tap = vi.fn();
+    sigma.getTouchCaptor().on("tap", tap);
+
+    await simulateTouchEvent(target, "touchstart", [T_A]);
+    await simulateTouchEvent(target, "touchstart", [T_A, T_B]);
+    await simulateTouchEvent(target, "touchend", [T_B]);
+    await simulateTouchEvent(target, "touchend", []);
+
+    expect(tap).not.toHaveBeenCalled();
+    expect(sigma.getGraphState().isPanning).toBe(false);
+
+    // A genuine tap right after still works:
+    await simulateTouchEvent(target, "touchstart", [T_A]);
+    await simulateTouchEvent(target, "touchend", []);
+
+    expect(tap).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("Sigma touch gesture routing", () => {

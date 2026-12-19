@@ -50,6 +50,8 @@ export default class TouchCaptor<
   enabled = true;
   isMoving = false;
   hasMoved = false;
+  // True once a pinch was reduced to a single touch, so that releasing it is not a tap:
+  wasMultiTouch = false;
   isPanningStage = false;
   isZoomingStage = false;
   startCameraState?: CameraState;
@@ -156,12 +158,18 @@ export default class TouchCaptor<
       clearTimeout(this.movingTimeout);
     }
 
+    // When one touch of a pinch is lifted, handleStart re-arms the gesture on
+    // the remaining touch, which must then keep its start positions:
+    let restarted = false;
+
     switch (this.touchMode) {
       // eslint-disable-next-line @typescript-eslint/ban-ts-comment
       // @ts-ignore
       case 2:
         if (e.touches.length === 1) {
           this.handleStart(e);
+          restarted = true;
+          this.wasMultiTouch = true;
           break;
         }
       /* falls through */
@@ -198,8 +206,10 @@ export default class TouchCaptor<
       const position = getPosition(this.lastTouches[0], this.container);
       const downPosition = this.startTouchesPositions[0];
       const dSquare = (position.x - downPosition.x) ** 2 + (position.y - downPosition.y) ** 2;
+      const wasMultiTouch = this.wasMultiTouch;
+      this.wasMultiTouch = false;
 
-      if (!e.touches.length && dSquare < this.settings.tapMoveTolerance ** 2) {
+      if (!e.touches.length && !wasMultiTouch && dSquare < this.settings.tapMoveTolerance ** 2) {
         // Only trigger "doubletap" when the last tap is recent enough:
         if (this.lastTap && Date.now() - this.lastTap.time < this.settings.doubleClickTimeout) {
           const touchCoords = getTouchCoords(e, this.lastTouches, this.container);
@@ -227,7 +237,7 @@ export default class TouchCaptor<
     }
 
     this.lastTouches = getTouchesArray(e.touches);
-    this.startTouchesPositions = [];
+    if (!restarted) this.startTouchesPositions = [];
   }
 
   handleMove(e: TouchEvent): void {
