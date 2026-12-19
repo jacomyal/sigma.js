@@ -1,0 +1,273 @@
+---
+/**
+ * Wall of applications and websites using sigma.js, for the homepage.
+ */
+import type { ImageMetadata } from "astro";
+import { Image } from "astro:assets";
+
+// Images are cropped on the graphs, to remain readable as small tiles.
+// Keep a multiple of 20 projects, to only have full rows.
+// Light and dark screenshots alternate, to draw a checkerboard.
+const PROJECTS = [
+  {
+    name: "Gephi Lite",
+    image: "gephi-lite",
+    url: "https://gephi.org/gephi-lite",
+    text: "a graph visualization and exploration web application",
+  },
+  {
+    name: "Surrealist",
+    image: "surrealist",
+    url: "https://surrealdb.com/surrealist",
+    text: "a visual IDE for SurrealDB with interactive graph exploration",
+  },
+  {
+    name: "BloodHound",
+    image: "bloodhound",
+    url: "https://github.com/SpecterOps/BloodHound",
+    text: "a security analysis tool for uncovering hidden Active Directory and Azure relationships",
+  },
+  {
+    name: "InfraNodus",
+    image: "infranodus",
+    url: "https://infranodus.com",
+    text: "a text network analysis tool for revealing topical structure in any text",
+  },
+  {
+    name: "LightRAG",
+    image: "lightrag",
+    url: "https://github.com/HKUDS/LightRAG",
+    text: "a lightweight RAG framework with knowledge graph visualization",
+  },
+  {
+    name: "Repowise",
+    image: "repowise",
+    url: "https://github.com/repowise-dev/repowise",
+    text: "a codebase index for coding agents, with interactive architecture maps",
+  },
+  {
+    name: "gdotv",
+    image: "gdotv",
+    url: "https://gdotv.com/",
+    text: "a software to write, debug, test and analyze graph databases",
+  },
+  {
+    name: "MARVEL graphs",
+    image: "marvel-graphs",
+    url: "https://www.marvel-graphs.net/",
+    text: "a website featuring interactive maps of Marvel's characters and creators",
+  },
+  {
+    name: "GraphCommons",
+    image: "graphcommons",
+    url: "https://graphcommons.com",
+    text: "a collaborative platform for mapping, analyzing, and sharing data-networks",
+  },
+  {
+    name: "Scovery",
+    image: "scovery",
+    url: "https://www.scovery.com/",
+    text: "a tool for visualizing the digital footprint of companies on the Internet",
+  },
+  {
+    name: "Kenelyze",
+    image: "kenelyze",
+    url: "https://kenelyze.com",
+    text: "an interactive network analysis and data visualization platform",
+  },
+  {
+    name: "Semantica",
+    image: "semantica",
+    url: "https://github.com/semantica-agi/semantica",
+    text: "a semantic layer for AI, with a browser-based knowledge graph explorer",
+  },
+  {
+    name: "Helveg",
+    image: "helveg",
+    url: "https://helveg.net/",
+    text: "a tool for visualizing and exploring the structure of C# codebases",
+  },
+  {
+    name: "Utopia",
+    image: "utopia",
+    url: "https://github.com/deeplethe/utopia",
+    text: "an enterprise knowledge base built on a bitemporal knowledge graph",
+  },
+  {
+    name: "OpenNMS",
+    image: "opennms",
+    url: "https://www.opennms.com/",
+    text: "an open-source network management platform",
+  },
+  {
+    name: "Polinode",
+    image: "polinode",
+    url: "https://polinode.com/",
+    text: "a software to collect, visualize and analyze connected data",
+  },
+  {
+    name: "ipysigma",
+    image: "ipysigma",
+    url: "https://github.com/medialab/ipysigma",
+    text: "a Jupyter widget to render networks in the result of a notebook cell",
+  },
+  {
+    name: "VolWeb",
+    image: "volweb",
+    url: "https://github.com/k1nd0ne/VolWeb",
+    text: "a centralized web platform for memory forensics analysis",
+  },
+  {
+    name: "Retina",
+    image: "retina",
+    url: "https://ouestware.gitlab.io/retina",
+    text: "a web application to help sharing graph visualizations online",
+  },
+  {
+    name: "Hyphe",
+    image: "hyphe",
+    url: "https://hyphe.medialab.sciences-po.fr/",
+    text: "a web corpus curation tool featuring a research-driven web crawler",
+  },
+];
+
+const IMAGES = import.meta.glob<{ default: ImageMetadata }>("../assets/in-the-wild/*.png", { eager: true });
+const getImage = (name: string) => IMAGES[`../assets/in-the-wild/${name}.png`].default;
+---
+
+<section class="in-the-wild">
+  <h2>In the wild</h2>
+  <p class="intro">A selection of applications and websites using sigma.js.</p>
+
+  <ul class="wall">
+    {
+      PROJECTS.map(({ name, image, url, text }, i) => (
+        <li style={`--i: ${i}`}>
+          <a href={url}>
+            <Image
+              src={getImage(image)}
+              alt=""
+              widths={[300, 450, 600, 900]}
+              quality={90}
+              sizes="(max-width: 768px) 50vw, (max-width: 1200px) 25vw, (max-width: 2200px) 20vw, 10vw"
+            />
+            <span class="caption">
+              <strong>{name}</strong>
+              <span class="description">{text}</span>
+            </span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<style>
+  .in-the-wild {
+    padding: 3em 0;
+  }
+  h2,
+  .intro {
+    text-align: center;
+  }
+  .intro {
+    margin-bottom: 2em;
+    padding: 0 var(--grid-h-padding);
+    color: var(--text-muted);
+  }
+
+  /* The gap draws thin lines, since many screenshots share the same background */
+  .wall {
+    --columns: 5;
+    --swap: 0;
+    display: grid;
+    grid-template-columns: repeat(var(--columns), 1fr);
+    gap: 1px;
+    margin: 0;
+    padding: 0;
+    border-block: var(--border);
+    list-style: none;
+    background: var(--light-grey);
+  }
+  li {
+    margin: 0;
+  }
+  /* With an even number of columns, the alternation makes stripes: every other row swaps its tiles by pairs */
+  li {
+    --odd-row: mod(round(down, var(--i) / var(--columns)), 2);
+    --shift: calc(1 - 2 * mod(var(--i), 2));
+    order: calc(var(--i) + var(--swap) * var(--odd-row) * var(--shift));
+  }
+  a {
+    position: relative;
+    display: block;
+    height: 100%;
+    overflow: hidden;
+    text-decoration: none;
+  }
+  img {
+    display: block;
+    width: 100%;
+    /* Overrides the height attribute set by Astro, which would win over the ratio */
+    height: auto;
+    aspect-ratio: 10 / 7;
+    object-fit: cover;
+  }
+
+  .caption {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 1em;
+    background: rgb(0 0 0 / 85%);
+    color: white;
+    font-size: 0.8em;
+    line-height: 1.3;
+    text-align: center;
+    opacity: 0;
+    transition: var(--transition);
+  }
+  a:is(:hover, :focus-visible) .caption {
+    opacity: 1;
+  }
+  a:focus-visible {
+    outline: 3px solid var(--sl-color-text-accent);
+    outline-offset: -3px;
+  }
+
+  /* Keeps the tiles small enough for the resolution of the images */
+  @media (min-width: 2201px) {
+    .wall {
+      --columns: 10;
+      --swap: 1;
+    }
+  }
+  @media (max-width: 1200px) {
+    .wall {
+      --columns: 4;
+      --swap: 1;
+    }
+  }
+  @media (max-width: 768px) {
+    .wall {
+      --columns: 2;
+      --swap: 1;
+    }
+    .description {
+      display: none;
+    }
+  }
+  /* Without hover, names are always visible */
+  @media (hover: none) {
+    .caption {
+      inset: auto 0 0;
+      padding: 0.3em;
+      opacity: 1;
+    }
+    .description {
+      display: none;
+    }
+  }
+</style>

@@ -168,86 +168,11 @@
 }
 
 /**
- * IN THE WILD:
- */
-.homepage .in-the-wild {
-  max-width: var(--grid-size);
-  margin: 0 auto;
-  padding: 3em var(--grid-h-padding);
-}
-.homepage .in-the-wild h2 {
-  text-align: center;
-}
-.homepage .in-the-wild .intro {
-  text-align: center;
-  color: var(--text-muted);
-  margin-bottom: 2em;
-}
-
-/* Shared thumbnail styles */
-.homepage .in-the-wild .thumbnail {
-  display: block;
-  overflow: hidden;
-  border: var(--border);
-  transition: var(--transition);
-}
-.homepage .in-the-wild .thumbnail > div {
-  height: 100%;
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-blend-mode: multiply;
-  background-color: lightgray;
-  transition: var(--transition);
-}
-.homepage .in-the-wild .thumbnail:hover {
-  border-color: var(--text-muted);
-}
-.homepage .in-the-wild .thumbnail:hover > div {
-  background-color: transparent;
-}
-.homepage .in-the-wild .sumup {
-  padding: 0.8em 0;
-}
-.homepage .in-the-wild .sumup h3,
-.homepage .in-the-wild .sumup p {
-  margin: 0;
-}
-.homepage .in-the-wild .sumup p {
-  font-size: 0.85em;
-  color: var(--text-muted);
-}
-
-/* Featured projects — larger thumbnails */
-.homepage .in-the-wild .featured {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 1.5em;
-  margin-bottom: 1.5em;
-}
-.homepage .in-the-wild .featured .thumbnail {
-  height: 220px;
-}
-
-/* Other projects — smaller grid */
-.homepage .in-the-wild .others {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1em;
-}
-.homepage .in-the-wild .others .thumbnail {
-  height: 140px;
-}
-
-/**
  * RESPONSIVENESS:
  */
 @media (max-width: 1024px) {
   .homepage .why-sigma .cards {
     grid-template-columns: repeat(2, 1fr);
-  }
-  .homepage .in-the-wild .others {
-    grid-template-columns: repeat(3, 1fr);
   }
 }
 
@@ -266,11 +191,5 @@
   }
   .homepage .why-sigma .cards {
     grid-template-columns: 1fr;
-  }
-  .homepage .in-the-wild .featured {
-    grid-template-columns: 1fr;
-  }
-  .homepage .in-the-wild .others {
-    grid-template-columns: repeat(2, 1fr);
   }
 }
