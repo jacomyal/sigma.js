@@ -1,69 +1,88 @@
 ---
 /**
- * Index of all interactive examples, grouped by topic.
+ * Index of the interactive examples that have their own page, as walls of thumbnails grouped by topic.
  */
-import { EXAMPLE_SOURCES, exampleSourceUrl, getExamplePages } from "../examples";
+import { Image } from "astro:assets";
+
+import { EXAMPLE_SOURCES, EXAMPLE_THUMBNAILS, getExamplePages } from "../examples";
 import topics from "../examples/_topics.json";
 
 const groups = await Promise.all(
-  Object.entries(topics).map(async ([key, topic]) => ({
-    ...topic,
-    examples: await Promise.all(
-      Object.keys(EXAMPLE_SOURCES)
-        .filter((id) => id.startsWith(`${key}/`))
-        .sort()
-        .map(async (id) => ({ id, ...(await getExamplePages(id)) })),
-    ),
-  })),
+  Object.entries(topics).map(async ([key, topic]) => {
+    const ids = Object.keys(EXAMPLE_SOURCES).filter((id) => id.startsWith(`${key}/`));
+    const examples = await Promise.all(ids.sort().map(async (id) => ({ id, ...(await getExamplePages(id)) })));
+    // Get-started examples have no page of their own: they live in their guides.
+    return { ...topic, examples: examples.flatMap(({ id, page }) => (page ? [{ id, ...page }] : [])) };
+  }),
 );
 ---
 
+{
+  groups
+    .filter(({ examples }) => examples.length > 0)
+    .map(({ title, description, examples }) => (
+      <>
+        <h2>{title}</h2>
+        <p>{description}</p>
+        <div class="wide">
+          <ul class="wall not-content">
+            {examples.map(({ id, url, title }) => (
+              <li>
+                <a href={url}>
+                  {EXAMPLE_THUMBNAILS[id] ? (
+                    <Image src={EXAMPLE_THUMBNAILS[id]} alt="" widths={[300, 600]} sizes="300px" />
+                  ) : (
+                    <span class="missing" />
+                  )}
+                  <span class="title">{title}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </>
+    ))
+}
+
 <style>
-  .nowrap {
-    white-space: nowrap;
+  .wall {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    gap: 1px;
+    margin: 1rem 0 2.5rem;
+    padding: 1px;
+    list-style: none;
+  }
+  /* A shadow rather than a border: neighbours share the same 1px line, and an incomplete last row leaves no grey */
+  li {
+    margin: 0;
+    box-shadow: 0 0 0 1px var(--light-grey);
+  }
+  a {
+    display: block;
+    height: 100%;
+    color: var(--sl-color-white);
+    text-decoration: none;
+  }
+  a:hover {
+    color: var(--sl-color-text-accent);
+  }
+  img,
+  .missing {
+    display: block;
+    width: 100%;
+    /* Overrides the height attribute set by Astro, which would win over the ratio */
+    height: auto;
+    aspect-ratio: 1200 / 630;
+    object-fit: cover;
+  }
+  .missing {
+    background: var(--sl-color-gray-6);
+  }
+  .title {
+    display: block;
+    padding: 0.6rem 0.8rem;
+    font-size: var(--sl-text-sm);
+    line-height: 1.4;
   }
 </style>
-
-{
-  groups.map((group) => (
-    <>
-      <h3>{group.title}</h3>
-      <p>{group.description}</p>
-      <div class="wide">
-        <table>
-          <thead>
-            <tr>
-              <th>Example</th>
-              <th>Links</th>
-              <th>Referenced in</th>
-            </tr>
-          </thead>
-          <tbody>
-            {group.examples.map((ex) => (
-              <tr>
-                <td>{ex.page ? <a href={ex.page.url}>{ex.page.title}</a> : (ex.guides[0]?.title ?? ex.id)}</td>
-                <td class="nowrap">
-                  <a href={`/embed/${ex.id}/`}>embed</a>
-                  {" · "}
-                  <a href={exampleSourceUrl(ex.id)}>source</a>
-                </td>
-                <td>
-                  {ex.guides.length > 0 ? (
-                    ex.guides.map((p, i) => (
-                      <span>
-                        {i > 0 && ", "}
-                        <a href={p.url}>{p.title}</a>
-                      </span>
-                    ))
-                  ) : (
-                    <em>none</em>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </>
-  ))
-}

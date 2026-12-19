@@ -9,6 +9,7 @@
   "scripts": {
     "check": "tsc --noEmit",
     "test:e2e": "playwright test",
+    "thumbnails": "node scripts/capture-thumbnails.mjs",
     "serve:regression": "vite regression"
   }
 }

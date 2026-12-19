@@ -28,6 +28,14 @@ npm run test:e2e -- --update-snapshots # regenerate snapshots
 Playwright starts the dev servers itself: the website (for `examples/`) and a
 Vite server (for `regression/`).
 
+## Example thumbnails
+
+`npm run thumbnails` captures each example into `packages/website/src/assets/examples/`,
+for the examples index and for social previews. Unlike tests, it needs the
+website dev server already running (`npm start` in `packages/website`). Run it
+again when an example changes, or for some examples only:
+`npm run thumbnails -- core/events styling/node-shapes`.
+
 ## Snapshots are Chromium-only
 
 WebGL output depends on the GPU driver, so `playwright.config.ts` pins Chromium

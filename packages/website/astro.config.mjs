@@ -185,6 +185,7 @@ export default defineConfig({
       components: {
         Header: "./src/components/Header.astro",
       },
+      routeMiddleware: "./src/route-middleware.ts",
       disable404Route: true,
       customCss: ["./src/styles/base.css", "./src/styles/custom.css", "./src/styles/sigma-example.css"],
       sidebar: [...DOCS_SIDEBAR, ...(isDev ? [] : [typeDocSidebarGroup]), CONTRIBUTING_SIDEBAR],

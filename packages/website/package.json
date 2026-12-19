@@ -8,7 +8,7 @@
     "prebuild": "npm run fetch-datasets",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "astro check --minimumSeverity warning"
+    "check": "astro check --minimumSeverity warning && node scripts/check-thumbnails.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.9",

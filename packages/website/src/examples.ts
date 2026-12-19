@@ -1,6 +1,7 @@
 /**
  * The interactive examples, with the doc pages about them.
  */
+import type { ImageMetadata } from "astro";
 import { getCollection } from "astro:content";
 
 const FILES = import.meta.glob<string>("./examples/**/*.astro", { query: "?raw", import: "default", eager: true });
@@ -8,6 +9,12 @@ const FILES = import.meta.glob<string>("./examples/**/*.astro", { query: "?raw",
 // Example id -> its source code:
 export const EXAMPLE_SOURCES: Record<string, string> = Object.fromEntries(
   Object.entries(FILES).map(([path, source]) => [path.slice("./examples/".length, -".astro".length), source]),
+);
+
+// Example id -> its thumbnail, captured by `npm run thumbnails` in packages/browser-tests:
+const THUMBNAILS = import.meta.glob<ImageMetadata>("./assets/examples/**/*.jpg", { import: "default", eager: true });
+export const EXAMPLE_THUMBNAILS: Record<string, ImageMetadata> = Object.fromEntries(
+  Object.entries(THUMBNAILS).map(([path, image]) => [path.slice("./assets/examples/".length, -".jpg".length), image]),
 );
 
 export function exampleSourceUrl(id: string) {
