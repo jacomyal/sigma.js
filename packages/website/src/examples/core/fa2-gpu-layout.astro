@@ -9,6 +9,7 @@
 
 <script>
   import { ForceAtlas2GPULayout } from "@sigma/layout-fa2-gpu";
+  import { getCameraStateToFitBBox } from "@sigma/utils";
   import Graph from "graphology";
   import clusters from "graphology-generators/random/clusters";
   import forceAtlas2 from "graphology-layout-forceatlas2";
@@ -49,6 +50,12 @@
         if (running) layout.start();
         else layout.stop();
       },
+    },
+    fitView: {
+      type: "button",
+      label: "Fit view",
+      // Reads the boundaries from the GPU, so it works while the layout runs:
+      action: () => renderer.getCamera().animate(getCameraStateToFitBBox(renderer, layout.getBoundaries())),
     },
   });
 

@@ -1,5 +1,5 @@
 <div id="sigma-container"></div>
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.5.0/dist/maplibre-gl.css" />
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.22.0/dist/maplibre-gl.css" />
 
 <style>
   #sigma-container {
@@ -10,10 +10,12 @@
 
 <script>
   import bindMaplibreLayer, { graphToLatlng } from "@sigma/layer-maplibre";
+  import type { FeatureCollection } from "geojson";
   import Graph from "graphology";
   import { Marker } from "maplibre-gl";
   import Sigma, { DEFAULT_STYLES } from "sigma";
-  import type { FeatureCollection } from "geojson";
+
+  import "./_maplibre-worker";
 
   const container = document.getElementById("sigma-container") as HTMLElement;
   const graph = new Graph();
