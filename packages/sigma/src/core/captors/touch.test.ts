@@ -3,7 +3,7 @@ import { SerializedGraph } from "graphology-types";
 import Sigma from "sigma";
 import { Coordinates } from "sigma/types";
 import { createElement } from "sigma/utils";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { add, expectObjectsToBeClose, remove, rotate, simulateTouchEvent } from "../../_test-helpers";
 
@@ -144,6 +144,54 @@ describe("Sigma multi-touch management", () => {
 
     const newCameraState = camera.getState();
     expectObjectsToBeClose(newCameraState, expectedCameraState);
+  });
+});
+
+describe("Sigma multi-touch release", () => {
+  test<SigmaTestContext>("the remaining touch keeps panning the camera once the other one is lifted", async ({
+    sigma,
+    target,
+  }) => {
+    const camera = sigma.getCamera();
+    const initialCameraState = camera.getState();
+
+    const diff = { x: 40, y: 30 };
+    const expectedCameraState = {
+      ...initialCameraState,
+      ...sigma.viewportToFramedGraph(remove(sigma.framedGraphToViewport(initialCameraState), diff)),
+    };
+
+    await simulateTouchEvent(target, "touchstart", [T_A]);
+    await simulateTouchEvent(target, "touchstart", [T_A, T_B]);
+    await simulateTouchEvent(target, "touchend", [T_B]);
+
+    await simulateTouchEvent(target, "touchmove", [add(T_B, { x: 20, y: 15 })]);
+    await simulateTouchEvent(target, "touchmove", [add(T_B, diff)]);
+
+    expectObjectsToBeClose(camera.getState(), expectedCameraState);
+
+    await simulateTouchEvent(target, "touchend", []);
+  });
+
+  test<SigmaTestContext>("lifting the last touch after a pinch ends the gesture", async ({ sigma, target }) => {
+    const touchUp = vi.fn();
+    sigma.getTouchCaptor().on("touchup", touchUp);
+
+    await simulateTouchEvent(target, "touchstart", [T_A]);
+    await simulateTouchEvent(target, "touchstart", [T_A, T_B]);
+    await simulateTouchEvent(target, "touchmove", [add(T_A, { x: 10, y: 10 }), T_B]);
+    await simulateTouchEvent(target, "touchend", [T_B]);
+    await simulateTouchEvent(target, "touchmove", [add(T_B, { x: 20, y: 20 })]);
+    await simulateTouchEvent(target, "touchmove", [add(T_B, { x: 40, y: 40 })]);
+
+    expect(sigma.getGraphState().isPanning).toBe(true);
+    touchUp.mockClear();
+
+    await simulateTouchEvent(target, "touchend", []);
+
+    expect(touchUp).toHaveBeenCalledTimes(1);
+    expect(sigma.getGraphState().isPanning).toBe(false);
+    expect(sigma.getGraphState().isIdle).toBe(true);
   });
 });
 
