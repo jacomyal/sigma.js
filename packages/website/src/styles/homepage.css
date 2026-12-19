@@ -166,6 +166,9 @@
   text-align: center;
   color: var(--text-muted);
 }
+.homepage .why-sigma .compare a {
+  white-space: nowrap;
+}
 
 /**
  * RESPONSIVENESS:
