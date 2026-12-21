@@ -1,6 +1,6 @@
 {
   "name": "@sigma/layer-leaflet",
-  "version": "4.0.2",
+  "version": "4.0.3",
   "description": "A plugin to set a geographical map in background",
   "main": "dist/sigma-layer-leaflet.cjs.js",
   "module": "dist/sigma-layer-leaflet.esm.js",
@@ -39,7 +39,7 @@
     ]
   },
   "dependencies": {
-    "@sigma/utils": "^4.1.1"
+    "@sigma/utils": "^4.1.2"
   },
   "peerDependencies": {
     "leaflet": "^1.9.4",
