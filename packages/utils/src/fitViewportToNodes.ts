@@ -58,16 +58,19 @@ export function getCameraStateToFitViewportToNodes(
 
   const groupCenterX = (groupFramedMinX + groupFramedMaxX) / 2;
   const groupCenterY = (groupFramedMinY + groupFramedMaxY) / 2;
-  const groupWidth = groupMaxX - groupMinX || graphWidth;
-  const groupHeight = groupMaxY - groupMinY || graphHeight;
+  const groupWidth = groupMaxX - groupMinX;
+  const groupHeight = groupMaxY - groupMinY;
 
   const { width, height } = sigma.getDimensions();
   const correction = getCorrectionRatio({ width, height }, { width: graphWidth, height: graphHeight });
-  const ratio =
-    ((groupHeight / groupWidth < height / width ? groupWidth : groupHeight) / Math.max(graphWidth, graphHeight)) *
-    correction;
-
   const camera = sigma.getCamera();
+  // A group without width or height fits by its other side, and a single point keeps the current zoom:
+  const ratio =
+    groupWidth || groupHeight
+      ? ((groupHeight / groupWidth < height / width ? groupWidth : groupHeight) / Math.max(graphWidth, graphHeight)) *
+        correction
+      : camera.ratio;
+
   return {
     ...camera.getState(),
     angle: 0,

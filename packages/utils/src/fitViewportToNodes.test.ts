@@ -59,11 +59,23 @@ describe("@sigma/utils", () => {
       expect(() => getCameraStateToFitViewportToNodes(sigma, [])).to.throw();
     });
 
-    test<SigmaTestContext>("it should work with on single node", ({ sigma }) => {
+    test<SigmaTestContext>("it should keep the current zoom with a single node", ({ sigma }) => {
+      sigma.getCamera().setState({ ratio: 0.25 });
       expect(getCameraStateToFitViewportToNodes(sigma, ["n4"])).toEqual({
         x: 1,
         y: 1,
-        ratio: 1,
+        ratio: 0.25,
+        angle: 0,
+      });
+    });
+
+    test<SigmaTestContext>("it should fit aligned nodes by their length", ({ sigma }) => {
+      sigma.getGraph().addNode("n5", { x: 20, y: 0, size: 5 });
+      sigma.refresh();
+      expect(getCameraStateToFitViewportToNodes(sigma, ["n1", "n5"])).toEqual({
+        x: 0.25,
+        y: 0,
+        ratio: 0.5,
         angle: 0,
       });
     });
