@@ -24,15 +24,17 @@ const VIEWPORT = { width: 600, height: 315 };
 const DEVICE_SCALE_FACTOR = 2;
 // Get-started examples live in their guides, and the homepage demo has no page:
 const SKIPPED_TOPICS = ["get-started", "homepage"];
-// Examples that need some setup: extra URL params, and a layout that only runs when asked from their controls,
-// followed by a button to fit the view on the result.
+// Examples that need some setup: extra URL params, a layout that only runs when asked from their controls,
+// followed by a button to fit the view on the result, or a loader to wait for.
 const GPU_LAYOUT = { layoutToggle: "Toggle GPU ForceAtlas2", fitButton: "Fit view" };
 const SETUPS = {
   // The default dataset takes minutes to load and lay out without GPU:
   "core/fa2-gpu-datasets": { ...GPU_LAYOUT, query: "dataset=ca-grqc" },
   "core/fa2-gpu-layout": GPU_LAYOUT,
+  "cookbook/embeddings-map": { loader: "#loader" },
 };
 const LAYOUT_DURATION = 20000;
+const LOADER_TIMEOUT = 300000;
 
 const allIds = fs
   .readdirSync(EXAMPLES_DIR, { recursive: true })
@@ -47,7 +49,7 @@ const failures = [];
 
 for (const id of ids) {
   const page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: DEVICE_SCALE_FACTOR });
-  const { query, layoutToggle, fitButton } = SETUPS[id] ?? {};
+  const { query, layoutToggle, fitButton, loader } = SETUPS[id] ?? {};
   try {
     await page.goto(`${BASE_URL}/embed/${id}/?stage-only${layoutToggle ? "&controls" : ""}${query ? `&${query}` : ""}`);
     // Some examples run a layout before drawing anything:
@@ -57,6 +59,7 @@ for (const id of ids) {
       await page.waitForTimeout(LAYOUT_DURATION);
       await page.getByRole("button", { name: fitButton }).click();
     }
+    if (loader) await page.waitForSelector(loader, { state: "hidden", timeout: LOADER_TIMEOUT });
     await page.addStyleTag({ content: "astro-dev-toolbar, #controls { display: none !important; }" });
     // Map tiles and images load after the first frame:
     await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
