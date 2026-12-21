@@ -1,0 +1,22 @@
+---
+title: Visualizing text embeddings
+description: Draw 485,000 text embeddings of the Simple English Wikipedia as an interactive WebGL scatter plot with sigma.js, with cluster labels by zoom level, search, highlights and density contours.
+sidebar:
+  label: Embeddings map
+tableOfContents: false
+---
+
+import ExamplePage from "../../../../components/ExamplePage.astro";
+
+Sigma.js is not limited to networks: a graph without edges is a scatter plot. This example uses it to draw a semantic map of 485,000 text embeddings, projected in 2D. Each point is a paragraph of the [Simple English Wikipedia](https://simple.wikipedia.org), and close points have close meanings. The data comes from the [DataMapPlot](https://github.com/TutteInstitute/datamapplot) examples.
+
+What it shows:
+
+- **Large point clouds with WebGL**: the points come as a gzipped binary file, read while it downloads, and added to the graph by batches.
+- **Cluster labels by zoom level**: clusters are nodes that only show their label, and each zoom step shows a finer level of the clusters tree.
+- **Highlights by state**: styles only depend on node states, so that hovering or selecting an article or a cluster only restyles its own points.
+- **Density layers**: a search draws the matching articles as contours, and a selected cluster gets its own outline.
+
+Hover a point to see the other paragraphs of its article, and click it to read the article. Hover or click a cluster, from its label on the map or from the tree of topics, to highlight its paragraphs. Search titles to see where the matching articles are, or pick an article or a cluster to move the camera to it. Click the background to deselect.
+
+<ExamplePage id="cookbook/embeddings-map" />

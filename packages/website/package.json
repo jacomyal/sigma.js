@@ -16,6 +16,7 @@
     "@astrojs/starlight": "^0.42",
     "@cosmos.gl/graph": "3.6.1",
     "@iconify-json/ph": "^1",
+    "@leeoniya/ufuzzy": "^1.0.19",
     "@phosphor-icons/core": "^2",
     "@sigma/export-image": "*",
     "@sigma/layer-leaflet": "*",
