@@ -1,5 +1,6 @@
 /**
- * Unit tests for LabelRenderer.nodeLabelBox.
+ * Unit tests for LabelRenderer.nodeLabelBox, and for the node label buffer
+ * shared by depth layers.
  *
  * nodeLabelBox is the CPU mirror of the GLSL label placement (glsl.ts
  * labelBoxCenter + the label/background vertex shaders). It drives
@@ -8,7 +9,7 @@
  * angle, textHeight) so any drift from the GPU side is caught here, not only
  * in the browser PNG regressions.
  */
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import { LabelRenderer } from "./label-renderer";
 import type { SigmaInternals } from "./sigma-internals";
@@ -128,5 +129,39 @@ describe("LabelRenderer.nodeLabelBox", () => {
 
   test("returns null when there is no label to measure", () => {
     expect(makeRenderer({ width: 0, height: 0, textHeight: 0 }).nodeLabelBox({ label: "" }, RADIUS)).toBeNull();
+  });
+});
+
+describe("LabelRenderer.renderWebGLLabels", () => {
+  test("rebuilds the shared buffer for each depth, even when labels are not dirty", () => {
+    const processed: string[] = [];
+    const labelProgram = {
+      registerFont: () => "font-key",
+      reallocate: vi.fn(),
+      processLabel: (node: string) => (processed.push(node), 1),
+      invalidateBuffers: vi.fn(),
+      render: vi.fn(),
+    };
+    const nodeDataCache = {
+      a: { label: "A", x: 0, y: 0, size: 1, labelDepth: "bottom" },
+      b: { label: "B", x: 0, y: 0, size: 1, labelDepth: "top" },
+    };
+    const nodeDataTexture = { getIndex: (node: string) => (node === "a" ? 0 : 1) };
+    const internals = { labelProgram, nodeDataCache, nodeDataTexture, primitives: null } as unknown as SigmaInternals;
+    const renderer = new LabelRenderer(internals);
+    const params = {} as Parameters<LabelRenderer["renderWebGLLabels"]>[0];
+
+    const renderFrame = () => {
+      renderer.resetFrame();
+      renderer.displayedNodeLabels = new Set(["a", "b"]);
+      renderer.renderWebGLLabels(params, "bottom");
+      renderer.renderWebGLLabels(params, "top");
+      renderer.labelsDirty = false;
+    };
+
+    renderFrame();
+    processed.length = 0;
+    renderFrame();
+    expect(processed).toEqual(["a", "b"]);
   });
 });
