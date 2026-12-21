@@ -67,6 +67,12 @@ export class LabelRenderer<
    * label buffers only depend on world-space data, not the view matrix.
    */
   labelsDirty = true;
+  /**
+   * Depth whose labels are in the node/edge label GPU buffers. Depths share
+   * these buffers, so another depth must rebuild them, even when not dirty.
+   */
+  private nodeLabelsBufferDepth: string | undefined | null = null;
+  private edgeLabelsBufferDepth: string | undefined | null = null;
 
   constructor(private internals: SigmaInternals<N, E, G>) {}
 
@@ -329,7 +335,8 @@ export class LabelRenderer<
     // don't clobber another depth's content already built this frame.
     if (visibleNodes.length === 0) return;
 
-    if (this.labelsDirty) {
+    if (this.labelsDirty || this.nodeLabelsBufferDepth !== depth) {
+      this.nodeLabelsBufferDepth = depth;
       let totalCharacters = 0;
       for (let i = 0, l = visibleNodes.length; i < l; i++) {
         const data = nodeDataCache[visibleNodes[i]];
@@ -706,7 +713,8 @@ export class LabelRenderer<
     // don't clobber another depth's content already built this frame.
     if (edgesToRender.length === 0) return;
 
-    if (this.labelsDirty) {
+    if (this.labelsDirty || this.edgeLabelsBufferDepth !== depth) {
+      this.edgeLabelsBufferDepth = depth;
       let totalCharacters = 0;
       for (const edge of edgesToRender)
         totalCharacters += edgeDataBySlot[edgeDataTexture!.getIndex(edge)]!.label!.length;
