@@ -19,10 +19,14 @@ detection, layouts... So **the same graph feeds your analysis, your layouts and 
 Sigma.js comes from the [Gephi](https://gephi.org/) world. It is a rendering engine for 2D node-link diagrams,
 built for performance. It is not a UI framework, nor a charting toolkit.
 
+A graph without edges is a scatter plot, so sigma.js also draws **large 2D point clouds, with labels and
+interactions**, like [maps of text embeddings](/examples/cookbook/embeddings-map/).
+
 ### When another library fits better
 
 - **Small graphs, simple needs**: a smaller library with a simpler API, like
   [force-graph](/compare/feature-comparison/#force-graph), can be enough.
+- **Point clouds without labels or interactions**: a charting library is enough to draw a static scatter plot.
 - **Graphs among many other charts**: a generic toolkit keeps the whole app consistent, like [D3.js](https://d3js.org/)
   or [AntV](https://antv.antgroup.com/)'s suite, which includes [G6](/compare/feature-comparison/#g6).
 - **3D**: sigma.js will never draw in 3D. [3d-force-graph](https://github.com/vasturiano/3d-force-graph) does.

@@ -16,7 +16,7 @@ import { DOCS_SIDEBAR } from "./sidebar";
 
 const INTRO = `# sigma.js
 
-> Sigma.js is an open source JavaScript library that renders and explores large graphs (hundreds of thousands of nodes and edges) in the browser, with WebGL. It draws graphs from graphology, its data model.
+> Sigma.js is an open source JavaScript library that renders and explores large graphs (hundreds of thousands of nodes and edges) in the browser, with WebGL. It draws graphs from graphology, its data model. It also draws large 2D point clouds, like projections of text embeddings, as graphs without edges.
 
 Install it with \`npm install sigma graphology\`. These pages cover v4: to port v3 code, read the [migration guide](https://www.sigmajs.org/how-to/technical/migration-v3-v4/index.md). For the full API, read the TypeScript types shipped in the npm packages.
 
