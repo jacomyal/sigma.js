@@ -44,6 +44,10 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
   // True when any item state changed and graph-level flags (hasHovered, etc.)
   // need to be recomputed before the next flush.
   private graphStateFlagsDirty = false;
+  // Items per graph-level flag, so that computing these flags does not scan
+  // all stored states, which only grow:
+  private nodeFlagCounts = { isHovered: 0, isHighlighted: 0, isDragged: 0 };
+  private hoveredEdgesCount = 0;
 
   constructor(
     private scheduleRefresh: () => void,
@@ -103,7 +107,7 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
     if (!hasNewPartialProps(currentState as Record<string, unknown>, state as Record<string, unknown>)) return;
 
     const newState = { ...currentState, ...state };
-    this.nodeStates.set(key, newState);
+    this.storeNodeState(key, currentState, newState);
     this.dirtyNodes.add(key);
     this.updateHoveredNodeTracking(key, currentState, newState);
     this.graphStateFlagsDirty = true;
@@ -115,7 +119,7 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
     if (!hasNewPartialProps(currentState as Record<string, unknown>, state as Record<string, unknown>)) return;
 
     const newState = { ...currentState, ...state };
-    this.edgeStates.set(key, newState);
+    this.storeEdgeState(key, currentState, newState);
     this.dirtyEdges.add(key);
     this.updateHoveredEdgeTracking(key, currentState, newState);
     this.graphStateFlagsDirty = true;
@@ -143,7 +147,7 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
       const currentState = this.peekNodeState(key);
       if (!hasNewPartialProps(currentState as Record<string, unknown>, state as Record<string, unknown>)) continue;
       const newState = { ...currentState, ...state };
-      this.nodeStates.set(key, newState);
+      this.storeNodeState(key, currentState, newState);
       this.dirtyNodes.add(key);
       this.updateHoveredNodeTracking(key, currentState, newState);
       changed = true;
@@ -160,7 +164,7 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
       const currentState = this.peekEdgeState(key);
       if (!hasNewPartialProps(currentState as Record<string, unknown>, state as Record<string, unknown>)) continue;
       const newState = { ...currentState, ...state };
-      this.edgeStates.set(key, newState);
+      this.storeEdgeState(key, currentState, newState);
       this.dirtyEdges.add(key);
       this.updateHoveredEdgeTracking(key, currentState, newState);
       changed = true;
@@ -179,6 +183,7 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
   // dependent kind (e.g. a node's removal clears both `node` and `nodeLabel`).
   // Graph flags may change too, so they are recomputed on the next refresh.
   removeNode(key: string): void {
+    this.storeNodeState(key, this.peekNodeState(key), this.defaultNodeState);
     this.nodeStates.delete(key);
     this.dirtyNodes.delete(key);
     this.clearHoveredFor("node", key);
@@ -186,6 +191,7 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
     this.scheduleRefresh();
   }
   removeEdge(key: string): void {
+    this.storeEdgeState(key, this.peekEdgeState(key), this.defaultEdgeState);
     this.edgeStates.delete(key);
     this.dirtyEdges.delete(key);
     this.clearHoveredFor("edge", key);
@@ -205,6 +211,7 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
 
   clearNodes(): void {
     this.nodeStates.clear();
+    this.nodeFlagCounts = { isHovered: 0, isHighlighted: 0, isDragged: 0 };
     this.dirtyNodes.clear();
     this.clearHoveredForKinds(kindsDependingOn("node"));
     this.graphStateFlagsDirty = true;
@@ -212,6 +219,7 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
   }
   clearEdges(): void {
     this.edgeStates.clear();
+    this.hoveredEdgesCount = 0;
     this.dirtyEdges.clear();
     this.clearHoveredForKinds(kindsDependingOn("edge"));
     this.graphStateFlagsDirty = true;
@@ -243,16 +251,9 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
 
   // Graph flag computation
   updateGraphStateFromNodes(): void {
-    let hasHovered = false;
-    let hasHighlighted = false;
-    let isDragging = false;
-
-    for (const [, state] of this.nodeStates) {
-      if (state.isHovered) hasHovered = true;
-      if (state.isHighlighted) hasHighlighted = true;
-      if (state.isDragged) isDragging = true;
-      if (hasHovered && hasHighlighted && isDragging) break;
-    }
+    let hasHovered = this.nodeFlagCounts.isHovered > 0;
+    const hasHighlighted = this.nodeFlagCounts.isHighlighted > 0;
+    const isDragging = this.nodeFlagCounts.isDragged > 0;
 
     // Also check edges for hover
     if (!hasHovered && this.hovered?.kind === "edge") hasHovered = true;
@@ -271,16 +272,7 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
     this.graphState = { ...this.graphState, hasHovered, hasHighlighted, isDragging, isIdle };
   }
   updateGraphStateFromEdges(): void {
-    let hasHovered = this.hovered?.kind === "node";
-
-    if (!hasHovered) {
-      for (const [, state] of this.edgeStates) {
-        if (state.isHovered) {
-          hasHovered = true;
-          break;
-        }
-      }
-    }
+    const hasHovered = this.hovered?.kind === "node" || this.hoveredEdgesCount > 0;
 
     if (this.graphState.hasHovered !== hasHovered) {
       this.graphStateChanged = true;
@@ -295,6 +287,18 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
     this.graphStateFlagsDirty = false;
   }
 
+  private storeNodeState(key: string, oldState: FullNodeState<NS>, newState: FullNodeState<NS>): void {
+    const counts = this.nodeFlagCounts;
+    if (!!oldState.isHovered !== !!newState.isHovered) counts.isHovered += newState.isHovered ? 1 : -1;
+    if (!!oldState.isHighlighted !== !!newState.isHighlighted) counts.isHighlighted += newState.isHighlighted ? 1 : -1;
+    if (!!oldState.isDragged !== !!newState.isDragged) counts.isDragged += newState.isDragged ? 1 : -1;
+    if (newState !== this.defaultNodeState) this.nodeStates.set(key, newState);
+  }
+  private storeEdgeState(key: string, oldState: FullEdgeState<ES>, newState: FullEdgeState<ES>): void {
+    if (!!oldState.isHovered !== !!newState.isHovered) this.hoveredEdgesCount += newState.isHovered ? 1 : -1;
+    if (newState !== this.defaultEdgeState) this.edgeStates.set(key, newState);
+  }
+
   // When `isHovered` flips on a node/edge, keep the top-level `hovered` slot
   // consistent (one body-hovered item at a time).
   private updateHoveredNodeTracking(key: string, oldState: FullNodeState<NS>, newState: FullNodeState<NS>): void {
@@ -304,7 +308,7 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
       if (this.hovered?.kind === "node" && this.hovered.key !== key) {
         const prevKey = this.hovered.key;
         const prevState = this.peekNodeState(prevKey);
-        this.nodeStates.set(prevKey, { ...prevState, isHovered: false });
+        this.storeNodeState(prevKey, prevState, { ...prevState, isHovered: false });
         this.dirtyNodes.add(prevKey);
       }
       this.hovered = { kind: "node", key };
@@ -319,7 +323,7 @@ export class StateManager<NS = {}, ES = {}, GS = {}> {
       if (this.hovered?.kind === "edge" && this.hovered.key !== key) {
         const prevKey = this.hovered.key;
         const prevState = this.peekEdgeState(prevKey);
-        this.edgeStates.set(prevKey, { ...prevState, isHovered: false });
+        this.storeEdgeState(prevKey, prevState, { ...prevState, isHovered: false });
         this.dirtyEdges.add(prevKey);
       }
       this.hovered = { kind: "edge", key };

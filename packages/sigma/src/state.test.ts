@@ -135,12 +135,21 @@ describe("Sigma state management", () => {
       expect(sigma.getGraphState().hasHovered).toBe(false);
       sigma.setNodeState("n1", { isHovered: true });
       expect(sigma.getGraphState().hasHovered).toBe(true);
+      // Hovering another node unhovers the first one:
+      sigma.setNodeState("n2", { isHovered: true });
+      expect(sigma.getGraphState().hasHovered).toBe(true);
+      sigma.setNodeState("n2", { isHovered: false });
+      expect(sigma.getGraphState().hasHovered).toBe(false);
     });
 
     test<SigmaTestContext>("graph state hasHighlighted updates when node is highlighted", ({ sigma }) => {
       expect(sigma.getGraphState().hasHighlighted).toBe(false);
-      sigma.setNodeState("n1", { isHighlighted: true });
+      sigma.setNodesState(["n1", "n2"], { isHighlighted: true });
       expect(sigma.getGraphState().hasHighlighted).toBe(true);
+      sigma.setNodeState("n1", { isHighlighted: false });
+      expect(sigma.getGraphState().hasHighlighted).toBe(true);
+      sigma.setNodeState("n2", { isHighlighted: false });
+      expect(sigma.getGraphState().hasHighlighted).toBe(false);
     });
   });
 
