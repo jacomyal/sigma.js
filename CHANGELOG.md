@@ -1,5 +1,21 @@
 # sigma.js - changelog:
 
+## 4.1.3
+
+### Bug fixes
+
+- [#1573](https://github.com/jacomyal/sigma.js/pull/1573) - Fixes one-finger pan after a pinch: the remaining finger
+  now pans the camera, and lifting it emits "touchup"
+- [#1572](https://github.com/jacomyal/sigma.js/pull/1572) - Fixes parsing of `rgb()` colors with percentages, or with
+  the space-separated syntax (`rgb(255 0 0 / 50%)`)
+- Fixes node and edge labels when several depth layers render labels
+- `@sigma/utils@4.1.2` - Fixes `fitViewportToNodes` for a single node (keeps the current zoom) or aligned nodes
+- `@sigma/utils@4.1.2` - Accepts Sigma instances with custom attributes, states or primitives
+
+### Performance
+
+- Computes graph state flags from counters, instead of scanning all item states
+
 ## 4.1.2
 
 ### Bug fixes
