@@ -1,6 +1,7 @@
-import Sigma from "sigma";
 import type { CameraState } from "sigma/types";
 import { getCorrectionRatio } from "sigma/utils";
+
+import type { AnySigma } from "./types";
 
 export type FitViewportToNodesOptions = {
   animate: boolean;
@@ -18,7 +19,7 @@ export const DEFAULT_FIT_VIEWPORT_TO_NODES_OPTIONS: FitViewportToNodesOptions = 
  * @param opts  An optional and partial FitViewportToNodesOptions object
  */
 export function getCameraStateToFitViewportToNodes(
-  sigma: Sigma,
+  sigma: AnySigma,
   nodes: string[],
   _opts: Partial<Omit<FitViewportToNodesOptions, "animate">> = {},
 ): CameraState {
@@ -85,7 +86,7 @@ export function getCameraStateToFitViewportToNodes(
  * @param opts  An optional and partial FitViewportToNodesOptions object
  */
 export async function fitViewportToNodes(
-  sigma: Sigma,
+  sigma: AnySigma,
   nodes: string[],
   opts: Partial<FitViewportToNodesOptions> = {},
 ): Promise<void> {

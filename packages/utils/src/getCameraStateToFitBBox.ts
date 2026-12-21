@@ -1,5 +1,6 @@
-import Sigma from "sigma";
 import type { CameraState, Extent } from "sigma/types";
+
+import type { AnySigma } from "./types";
 
 /**
  * This function takes a Sigma instance and a bounding box in graph coordinates, and returns a CameraState so that the
@@ -9,7 +10,7 @@ import type { CameraState, Extent } from "sigma/types";
  * @param sigma A Sigma instance
  * @param bbox  A bounding box, in graph coordinates
  */
-export function getCameraStateToFitBBox(sigma: Sigma, bbox: { x: Extent; y: Extent }): CameraState {
+export function getCameraStateToFitBBox(sigma: AnySigma, bbox: { x: Extent; y: Extent }): CameraState {
   const min = sigma.graphToFramedGraph({ x: bbox.x[0], y: bbox.y[0] });
   const max = sigma.graphToFramedGraph({ x: bbox.x[1], y: bbox.y[1] });
 

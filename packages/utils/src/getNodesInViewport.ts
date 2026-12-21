@@ -1,12 +1,13 @@
-import Sigma from "sigma";
 import { NodeDisplayData } from "sigma/types";
+
+import type { AnySigma } from "./types";
 
 /**
  * This function takes a Sigma instance and returns the list of all nodes visible in the viewport.
  *
  * @param sigma A Sigma instance
  */
-export function getNodesInViewport(sigma: Sigma): string[] {
+export function getNodesInViewport(sigma: AnySigma): string[] {
   const { width, height } = sigma.getDimensions();
   const graph = sigma.getGraph();
   return graph.filterNodes((_, attributes) => {
