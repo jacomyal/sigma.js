@@ -1,5 +1,12 @@
 # sigma.js - changelog:
 
+## 4.1.4
+
+### Bug fixes
+
+- [#1574](https://github.com/jacomyal/sigma.js/pull/1574) - Fixes node drag after `setGraph()`: dragged nodes now move
+  in the new graph, and a drag in progress is dropped if its node is not in it
+
 ## 4.1.3
 
 ### Bug fixes
