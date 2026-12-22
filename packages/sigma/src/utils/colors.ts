@@ -161,6 +161,7 @@ const INT32 = new Int32Array(INT8.buffer, 0, 1);
 const FLOAT32 = new Float32Array(INT8.buffer, 0, 1);
 
 const RGBA_TEST_REGEX = /^\s*rgba?\s*\(/i;
+const HSLA_TEST_REGEX = /^\s*hsla?\s*\(/i;
 // A channel or alpha value: a number (e.g. "255", "0.5", ".5") or a percentage (e.g. "100%")
 const RGBA_VALUE = String.raw`[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)%?`;
 // Legacy comma-separated notation: rgb(255, 0, 0), rgba(100%, 0%, 0%, 50%)
@@ -181,6 +182,54 @@ function clamp(value: number, min: number, max: number): number {
 function parseRGBChannel(value: string): number {
   if (value.endsWith("%")) return Math.round((clamp(parseFloat(value), 0, 100) / 100) * 255);
   return Math.round(clamp(parseFloat(value), 0, 255));
+}
+
+// A hue: a number of degrees, or an angle with a deg/grad/rad/turn unit
+const HSL_HUE = String.raw`[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:deg|grad|rad|turn)?`;
+// Saturation and lightness are percentages in both notations
+const HSL_PERCENT = String.raw`[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)%`;
+// Legacy comma-separated notation: hsl(120, 100%, 50%), hsla(120, 100%, 50%, 0.5)
+const HSLA_LEGACY_REGEX = new RegExp(
+  String.raw`^\s*hsla?\(\s*(${HSL_HUE})\s*,\s*(${HSL_PERCENT})\s*,\s*(${HSL_PERCENT})(?:\s*,\s*(${RGBA_VALUE}))?\s*\)\s*$`,
+  "i",
+);
+// Modern space-separated notation: hsl(120 100% 50%), hsl(120deg 100% 50% / 50%)
+const HSLA_MODERN_REGEX = new RegExp(
+  String.raw`^\s*hsla?\(\s*(${HSL_HUE})\s+(${HSL_PERCENT})\s+(${HSL_PERCENT})(?:\s*/\s*(${RGBA_VALUE}))?\s*\)\s*$`,
+  "i",
+);
+
+function parseHue(value: string): number {
+  const lower = value.toLowerCase();
+  const amount = parseFloat(lower);
+  let degrees = amount;
+  if (lower.endsWith("grad")) degrees = amount * 0.9;
+  else if (lower.endsWith("rad")) degrees = (amount * 180) / Math.PI;
+  else if (lower.endsWith("turn")) degrees = amount * 360;
+  // Wrap into [0, 360)
+  return ((degrees % 360) + 360) % 360;
+}
+
+function hslToRgb(hue: number, saturation: number, lightness: number): { r: number; g: number; b: number } {
+  const s = clamp(saturation, 0, 100) / 100;
+  const l = clamp(lightness, 0, 100) / 100;
+  const chroma = (1 - Math.abs(2 * l - 1)) * s;
+  const x = chroma * (1 - Math.abs(((hue / 60) % 2) - 1));
+  const m = l - chroma / 2;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (hue < 60) [r, g] = [chroma, x];
+  else if (hue < 120) [r, g] = [x, chroma];
+  else if (hue < 180) [g, b] = [chroma, x];
+  else if (hue < 240) [g, b] = [x, chroma];
+  else if (hue < 300) [r, b] = [x, chroma];
+  else [r, b] = [chroma, x];
+  return {
+    r: Math.round((r + m) * 255),
+    g: Math.round((g + m) * 255),
+    b: Math.round((b + m) * 255),
+  };
 }
 
 function parseAlpha(value: string): number {
@@ -234,6 +283,16 @@ export function parseColor(val: string): RGBAColor {
       r = parseRGBChannel(match[1]);
       g = parseRGBChannel(match[2]);
       b = parseRGBChannel(match[3]);
+
+      if (match[4]) a = parseAlpha(match[4]);
+    }
+  }
+
+  // Handling hsl notation
+  else if (HSLA_TEST_REGEX.test(val)) {
+    const match = val.match(HSLA_LEGACY_REGEX) || val.match(HSLA_MODERN_REGEX);
+    if (match) {
+      ({ r, g, b } = hslToRgb(parseHue(match[1]), parseFloat(match[2]), parseFloat(match[3])));
 
       if (match[4]) a = parseAlpha(match[4]);
     }
