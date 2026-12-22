@@ -240,6 +240,8 @@ function parseAlpha(value: string): number {
 type RGBAColor = { r: number; g: number; b: number; a: number };
 
 export function parseColor(val: string): RGBAColor {
+  val = val.trim();
+
   let r = 0; // byte
   let g = 0; // byte
   let b = 0; // byte
