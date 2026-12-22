@@ -394,6 +394,39 @@ describe("ForceAtlas2GPULayout", () => {
     layout.kill();
   }, 20000);
 
+  test<TestContext>("it should not move nodes when a batch update leaves their positions alone", async ({
+    graph,
+    sigma,
+  }) => {
+    const layout = new ForceAtlas2GPULayout(sigma, { iterationsPerFrame: 20, backportInterval: Infinity });
+    const NODE = "n0-0";
+
+    layout.start();
+    for (let i = 0; i < 5; i++) await waitForRender(sigma);
+
+    const position = layout.getNodePosition(NODE);
+    expect(position).not.toEqual(getPositions(graph)[NODE]);
+    graph.updateEachNodeAttributes((_, attributes) => ({ ...attributes, color: "#f00" }));
+    graph.updateNodeAttributes(NODE, (attributes) => ({ ...attributes, color: "#0f0" }));
+    expect(layout.getNodePosition(NODE)).toEqual(position);
+
+    layout.stop();
+    layout.kill();
+  }, 20000);
+
+  test<TestContext>("it should not move nodes back when syncing positions to the graph", async ({ graph, sigma }) => {
+    const layout = new ForceAtlas2GPULayout(sigma, { iterationsPerFrame: 20, backportInterval: 0 });
+    const NODE = "n0-0";
+    const initialX = graph.getNodeAttribute(NODE, "x");
+
+    layout.start();
+    while (graph.getNodeAttribute(NODE, "x") === initialX) await waitForRender(sigma);
+    expect(layout.getNodePosition(NODE)).not.toEqual(getPositions(graph)[NODE]);
+
+    layout.stop();
+    layout.kill();
+  }, 20000);
+
   test<TestContext>("it should read and write node positions in the graph during a headless run", async ({
     graph,
     sigma,

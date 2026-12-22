@@ -52,6 +52,11 @@ type NodeAttributesUpdatedPayload = {
   data?: Record<string, unknown>;
 };
 
+// Loose typing of graphology's "eachNodeAttributesUpdated" payload:
+type EachNodeAttributesUpdatedPayload = {
+  hints?: { attributes?: PropertyKey[] } | null;
+};
+
 /**
  * GPU-computed ForceAtlas2 layout, running directly in a sigma renderer's
  * WebGL context. Iterations happen in the layout's own ping-pong float
@@ -117,6 +122,7 @@ export class ForceAtlas2GPULayout extends TypedEventEmitter<ForceAtlas2GPULayout
   private nodeDataCache: Record<string, { index: number; mass: number }> = {};
   private edgeEntriesCount = 0;
   private outboundAttCompensation = 0;
+  // The graph's positions, as last read from or written to it:
   private nodesPositionArray: Float32Array = new Float32Array();
   private nodesMovementArray: Float32Array = new Float32Array();
   private nodesMetadataArray: Float32Array = new Float32Array();
@@ -143,10 +149,16 @@ export class ForceAtlas2GPULayout extends TypedEventEmitter<ForceAtlas2GPULayout
     const touchesPosition =
       payload.type === "set" || payload.type === "remove"
         ? payload.name === "x" || payload.name === "y"
-        : payload.type === "merge" || payload.type === "update"
+        : payload.type === "merge"
           ? !!payload.data && ("x" in payload.data || "y" in payload.data)
           : true;
-    if (touchesPosition) this.pendingMoves.set(payload.key, this.readGraphPosition(payload.key));
+    // Graphology doesn't tell which attributes an "update" touched:
+    if (touchesPosition) this.forwardGraphPosition(payload.key, payload.type === "update");
+  };
+  private handleEachNodeUpdate = ({ hints }: EachNodeAttributesUpdatedPayload) => {
+    const attributes = hints?.attributes;
+    if (attributes && !attributes.includes("x") && !attributes.includes("y")) return;
+    this.nodeKeys.forEach((node) => this.forwardGraphPosition(node, true));
   };
   constructor(renderer: FA2GPUCompatibleSigma, params: Partial<ForceAtlas2Settings> = {}) {
     super();
@@ -611,6 +623,8 @@ export class ForceAtlas2GPULayout extends TypedEventEmitter<ForceAtlas2GPULayout
   }
 
   private applyPositions(positions: Float32Array) {
+    // Must come first, for handleEachNodeUpdate to ignore this very write:
+    this.nodesPositionArray.set(positions);
     const graph = this.renderer.getGraph();
     graph.updateEachNodeAttributes(
       (node: string, attributes: Record<string, unknown>) => {
@@ -633,13 +647,33 @@ export class ForceAtlas2GPULayout extends TypedEventEmitter<ForceAtlas2GPULayout
     if (!this.pendingMoves.size) return;
 
     const fa2Program = this.fa2Program!;
+    const textureSize = getTextureSize(this.nodeKeys.length);
+    let start = 0;
+    let positions: number[] = [];
+    let movements: number[] = [];
+    const upload = () => {
+      if (!positions.length) return;
+      fa2Program.setPositionItems(start, new Float32Array(positions));
+      fa2Program.setMovementItems(start, new Float32Array(movements));
+      positions = [];
+      movements = [];
+    };
+
+    // Consecutive nodes of a texture row are uploaded together, since one
+    // upload per node freezes the page when a batch write moves a large graph:
     this.pendingMoves.forEach(({ x, y }, node) => {
       const cache = this.nodeDataCache[node];
       if (!cache) return;
 
-      fa2Program.setPositionItem(cache.index, new Float32Array([x, y, cache.mass, 0]));
-      fa2Program.setMovementItem(cache.index, new Float32Array([0, 0, 1, 0]));
+      const { index, mass } = cache;
+      if (index !== start + positions.length / ATTRIBUTES_PER_ITEM.nodesPosition || index % textureSize === 0) {
+        upload();
+        start = index;
+      }
+      positions.push(x, y, mass, 0);
+      movements.push(0, 0, 1, 0);
     });
+    upload();
     this.pendingMoves.clear();
   }
 
@@ -658,6 +692,22 @@ export class ForceAtlas2GPULayout extends TypedEventEmitter<ForceAtlas2GPULayout
   private readGraphPosition(node: string): Coordinates {
     const { x, y } = this.renderer.getGraph().getNodeAttributes(node);
     return { x: typeof x === "number" ? x : 0, y: typeof y === "number" ? y : 0 };
+  }
+
+  // The graph's positions lag behind the simulation's, so forwarding a node the
+  // graph write did not move would pull it back (hence onlyIfChanged):
+  private forwardGraphPosition(node: string, onlyIfChanged = false) {
+    const cache = this.nodeDataCache[node];
+    if (!cache) return;
+
+    const { x, y } = this.readGraphPosition(node);
+    const k = cache.index * ATTRIBUTES_PER_ITEM.nodesPosition;
+    const positions = this.nodesPositionArray;
+    if (onlyIfChanged && positions[k] === Math.fround(x) && positions[k + 1] === Math.fround(y)) return;
+
+    positions[k] = x;
+    positions[k + 1] = y;
+    this.pendingMoves.set(node, { x, y });
   }
 
   /**
@@ -834,6 +884,7 @@ export class ForceAtlas2GPULayout extends TypedEventEmitter<ForceAtlas2GPULayout
     graph.on("edgesCleared", this.handleStructuralChange);
     graph.on("cleared", this.handleStructuralChange);
     graph.on("nodeAttributesUpdated", this.handleNodeUpdate);
+    graph.on("eachNodeAttributesUpdated", this.handleEachNodeUpdate);
   }
 
   private unbindGraphListeners() {
@@ -845,6 +896,7 @@ export class ForceAtlas2GPULayout extends TypedEventEmitter<ForceAtlas2GPULayout
     graph.off("edgesCleared", this.handleStructuralChange);
     graph.off("cleared", this.handleStructuralChange);
     graph.off("nodeAttributesUpdated", this.handleNodeUpdate);
+    graph.off("eachNodeAttributesUpdated", this.handleEachNodeUpdate);
   }
 
   private clearBatchFences() {

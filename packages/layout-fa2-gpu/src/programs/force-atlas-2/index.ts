@@ -167,20 +167,20 @@ export class ForceAtlas2Program {
   }
 
   /**
-   * Single-texel patches, used to inject external updates (node drags, fixed
-   * flags) into a running layout:
+   * Patches of consecutive texels of a row, used to inject external updates
+   * (node moves, fixed flags) into a running layout:
    */
-  public setPositionItem(itemIndex: number, values: Float32Array) {
-    this.setTexel(this.positionTextures[this.current], itemIndex, values);
+  public setPositionItems(itemIndex: number, values: Float32Array) {
+    this.setTexels(this.positionTextures[this.current], itemIndex, values);
   }
-  public setMovementItem(itemIndex: number, values: Float32Array) {
-    this.setTexel(this.movementTextures[this.current], itemIndex, values);
+  public setMovementItems(itemIndex: number, values: Float32Array) {
+    this.setTexels(this.movementTextures[this.current], itemIndex, values);
   }
   public setMetadataItem(itemIndex: number, values: Float32Array) {
-    this.setTexel(this.metadataTexture, itemIndex, values);
+    this.setTexels(this.metadataTexture, itemIndex, values);
   }
 
-  private setTexel(texture: WebGLTexture, itemIndex: number, values: Float32Array) {
+  private setTexels(texture: WebGLTexture, itemIndex: number, values: Float32Array) {
     const { gl } = this;
     const size = this.nodesTextureSize;
     const col = itemIndex % size;
@@ -188,7 +188,7 @@ export class ForceAtlas2Program {
 
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, col, row, 1, 1, gl.RGBA, gl.FLOAT, values);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, col, row, values.length / 4, 1, gl.RGBA, gl.FLOAT, values);
   }
 
   /**
