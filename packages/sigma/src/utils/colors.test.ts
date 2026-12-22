@@ -123,6 +123,13 @@ describe("parseColor", () => {
     expect(parseColor("Transparent")).toEqual({ r: 0, g: 0, b: 0, a: 0 });
     expect(parseColor("TRANSPARENT")).toEqual({ r: 0, g: 0, b: 0, a: 0 });
   });
+
+  test("it should ignore surrounding whitespace", () => {
+    expect(parseColor(" red ")).toEqual({ r: 255, g: 0, b: 0, a: 1 });
+    expect(parseColor(" #ff0000 ")).toEqual({ r: 255, g: 0, b: 0, a: 1 });
+    expect(parseColor("\ttransparent\n")).toEqual({ r: 0, g: 0, b: 0, a: 0 });
+    expect(parseColor(" rgb(255, 0, 0) ")).toEqual({ r: 255, g: 0, b: 0, a: 1 });
+  });
 });
 
 describe("colorToGLSLString", () => {
