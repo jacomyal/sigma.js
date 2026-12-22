@@ -31,7 +31,7 @@ export class DragManager {
   session: DragSession | null = null;
 
   constructor(
-    private graph: Graph,
+    public graph: Graph,
     private viewportToGraph: (coords: Coordinates) => Coordinates,
     private setNodesState: (keys: string[], state: { isDragged: boolean }) => void,
     private emit: (event: string, payload: unknown) => void,
@@ -70,10 +70,10 @@ export class DragManager {
     const setPosition =
       settings.setNodeDragPosition ??
       (dragPositionToAttributes
-        ? (n: string, position: Coordinates) => graph.mergeNodeAttributes(n, dragPositionToAttributes(position, n))
+        ? (n: string, position: Coordinates) => this.graph.mergeNodeAttributes(n, dragPositionToAttributes(position, n))
         : (n: string, position: Coordinates) => {
-            graph.setNodeAttribute(n, xAttr, position.x);
-            graph.setNodeAttribute(n, yAttr, position.y);
+            this.graph.setNodeAttribute(n, xAttr, position.x);
+            this.graph.setNodeAttribute(n, yAttr, position.y);
           });
 
     this.session = {

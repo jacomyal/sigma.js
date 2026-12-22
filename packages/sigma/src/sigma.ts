@@ -2284,6 +2284,11 @@ export default class Sigma<
   setGraph(graph: Graph<N, E, G>): this {
     if (graph === this.internals.graph) return this;
 
+    const { dragManager } = this.internals;
+    for (const node of [dragManager.pendingNode, dragManager.session?.node]) {
+      if (node && !graph.hasNode(node)) dragManager.removeNode(node);
+    }
+
     // Keep states of items that exist in the new graph, drop the rest
     this.stateManager.pruneNodes((node) => graph.hasNode(node));
     this.stateManager.pruneEdges((edge) => graph.hasEdge(edge));
@@ -2299,6 +2304,7 @@ export default class Sigma<
     // Installing new graph
     this.internals.graph = graph;
     this.edgeGroups.graph = graph;
+    dragManager.graph = graph;
 
     // The extent frozen by autoRescale "once" belongs to the previous graph:
     this.autoRescaleFrozen = false;
