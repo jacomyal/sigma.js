@@ -4,6 +4,17 @@ const FONT_STYLE_KEYWORDS = new Set(["italic", "oblique"]);
 const FONT_WEIGHT_KEYWORDS = new Set(["bold", "bolder", "lighter"]);
 
 /**
+ * CSS numeric font weights range from 1 to 1000 (variable fonts use values
+ * such as 50, 450.5 or 1000), so a token only counts as a weight inside
+ * that range: a family starting with a larger number stays a family.
+ */
+function isNumericFontWeight(token: string): boolean {
+  if (!/^\d+(\.\d+)?$/.test(token)) return false;
+  const weight = Number(token);
+  return weight >= 1 && weight <= 1000;
+}
+
+/**
  * Parses a CSS-like font string into separate family, weight, and style.
  * Handles strings like "bold Arial, sans-serif" or "italic Georgia, serif".
  * Keywords "normal" are consumed but treated as default.
@@ -23,7 +34,7 @@ export function parseFontString(font: string): { family: string; weight: string;
     if (FONT_STYLE_KEYWORDS.has(lower)) {
       style = lower;
       familyStart = i + 1;
-    } else if (FONT_WEIGHT_KEYWORDS.has(lower) || /^\d{3}$/.test(lower)) {
+    } else if (FONT_WEIGHT_KEYWORDS.has(lower) || isNumericFontWeight(lower)) {
       weight = lower;
       familyStart = i + 1;
     } else if (lower === "normal") {
