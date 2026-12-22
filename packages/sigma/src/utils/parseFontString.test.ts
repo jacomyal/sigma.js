@@ -58,6 +58,23 @@ describe("parseFontString", () => {
     });
   });
 
+  test("it should handle numeric font weights outside the three-digit range", () => {
+    // CSS numeric weights run from 1 to 1000, variable fonts included:
+    expect(parseFontString("50 Arial")).toEqual({ family: "Arial", weight: "50", style: "normal" });
+    expect(parseFontString("1000 Arial")).toEqual({ family: "Arial", weight: "1000", style: "normal" });
+    expect(parseFontString("450.5 Arial, sans-serif")).toEqual({
+      family: "Arial, sans-serif",
+      weight: "450.5",
+      style: "normal",
+    });
+    expect(parseFontString("italic 1000 Arial")).toEqual({ family: "Arial", weight: "1000", style: "italic" });
+  });
+
+  test("it should not treat out-of-range numbers as font weights", () => {
+    expect(parseFontString("0 Arial")).toEqual({ family: "0 Arial", weight: "normal", style: "normal" });
+    expect(parseFontString("1001 Arial")).toEqual({ family: "1001 Arial", weight: "normal", style: "normal" });
+  });
+
   test("it should handle 'normal' keyword as a no-op prefix", () => {
     expect(parseFontString("normal Arial")).toEqual({ family: "Arial", weight: "normal", style: "normal" });
     expect(parseFontString("normal normal Arial")).toEqual({ family: "Arial", weight: "normal", style: "normal" });
