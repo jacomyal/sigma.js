@@ -90,6 +90,34 @@ describe("parseColor", () => {
     expect(parseColor("BLUE")).toEqual({ r: 0, g: 0, b: 255, a: 1 });
   });
 
+  test("it should parse hsl()/hsla() notation", () => {
+    expect(parseColor("hsl(0, 100%, 50%)")).toEqual({ r: 255, g: 0, b: 0, a: 1 });
+    expect(parseColor("hsl(120, 100%, 25%)")).toEqual({ r: 0, g: 128, b: 0, a: 1 });
+    expect(parseColor("hsl(210, 50%, 50%)")).toEqual({ r: 64, g: 128, b: 191, a: 1 });
+    expect(parseColor("hsla(240, 100%, 50%, 0.5)")).toEqual({ r: 0, g: 0, b: 255, a: 0.5 });
+    expect(parseColor("hsl(0, 0%, 50%)")).toEqual({ r: 128, g: 128, b: 128, a: 1 });
+  });
+
+  test("it should parse modern space-separated hsl() notation", () => {
+    expect(parseColor("hsl(120 100% 50%)")).toEqual({ r: 0, g: 255, b: 0, a: 1 });
+    expect(parseColor("hsl(120deg 100% 50% / 50%)")).toEqual({ r: 0, g: 255, b: 0, a: 0.5 });
+    expect(parseColor("hsla(240 100% 50% / 0.25)")).toEqual({ r: 0, g: 0, b: 255, a: 0.25 });
+  });
+
+  test("it should wrap hsl() hues and accept angle units", () => {
+    expect(parseColor("hsl(-120, 100%, 50%)")).toEqual({ r: 0, g: 0, b: 255, a: 1 });
+    expect(parseColor("hsl(480, 100%, 50%)")).toEqual({ r: 0, g: 255, b: 0, a: 1 });
+    expect(parseColor("hsl(0.5turn, 100%, 50%)")).toEqual({ r: 0, g: 255, b: 255, a: 1 });
+    expect(parseColor("hsl(200grad, 100%, 50%)")).toEqual({ r: 0, g: 255, b: 255, a: 1 });
+    expect(parseColor("hsl(3.141592653589793rad, 100%, 50%)")).toEqual({ r: 0, g: 255, b: 255, a: 1 });
+  });
+
+  test("it should clamp out-of-range hsl() saturation, lightness and alpha", () => {
+    expect(parseColor("hsl(0, 150%, 50%)")).toEqual({ r: 255, g: 0, b: 0, a: 1 });
+    expect(parseColor("hsla(0, 100%, 150%, 2)")).toEqual({ r: 255, g: 255, b: 255, a: 1 });
+    expect(parseColor("hsl(0 100% -10% / -1)")).toEqual({ r: 0, g: 0, b: 0, a: 0 });
+  });
+
   test("it should parse 'transparent' keyword", () => {
     expect(parseColor("transparent")).toEqual({ r: 0, g: 0, b: 0, a: 0 });
     expect(parseColor("Transparent")).toEqual({ r: 0, g: 0, b: 0, a: 0 });
