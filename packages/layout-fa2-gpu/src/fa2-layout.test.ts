@@ -356,6 +356,44 @@ describe("ForceAtlas2GPULayout", () => {
     layout.kill();
   }, 20000);
 
+  test<TestContext>("it should forward positions written with updateEachNodeAttributes", async ({ graph, sigma }) => {
+    const layout = new ForceAtlas2GPULayout(sigma, { iterationsPerFrame: 20, backportInterval: Infinity });
+    const NODE = "n0-0";
+
+    layout.setNodeFixed(NODE, true);
+    layout.start();
+    await waitForRender(sigma);
+
+    graph.updateEachNodeAttributes((node, attributes) => (node === NODE ? { ...attributes, x: 7, y: 8 } : attributes), {
+      attributes: ["x", "y"],
+    });
+    expect(layout.getNodePosition(NODE)).toEqual({ x: 7, y: 8 });
+
+    layout.stop();
+    expect(graph.getNodeAttribute(NODE, "x")).toBeCloseTo(7, 4);
+    expect(graph.getNodeAttribute(NODE, "y")).toBeCloseTo(8, 4);
+
+    layout.kill();
+  }, 20000);
+
+  test<TestContext>("it should forward positions written with updateNodeAttributes", async ({ graph, sigma }) => {
+    const layout = new ForceAtlas2GPULayout(sigma, { iterationsPerFrame: 20, backportInterval: Infinity });
+    const NODE = "n0-0";
+
+    layout.setNodeFixed(NODE, true);
+    layout.start();
+    await waitForRender(sigma);
+
+    graph.updateNodeAttributes(NODE, (attributes) => ({ ...attributes, x: 7, y: 8 }));
+    expect(layout.getNodePosition(NODE)).toEqual({ x: 7, y: 8 });
+
+    layout.stop();
+    expect(graph.getNodeAttribute(NODE, "x")).toBeCloseTo(7, 4);
+    expect(graph.getNodeAttribute(NODE, "y")).toBeCloseTo(8, 4);
+
+    layout.kill();
+  }, 20000);
+
   test<TestContext>("it should read and write node positions in the graph during a headless run", async ({
     graph,
     sigma,
