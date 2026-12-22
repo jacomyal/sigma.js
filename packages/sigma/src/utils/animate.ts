@@ -41,7 +41,7 @@ export function animateNodes(
   const step = () => {
     frame = null;
 
-    let p = (Date.now() - start) / options.duration;
+    let p = options.duration > 0 ? (Date.now() - start) / options.duration : 1;
 
     if (p >= 1) {
       // Animation is done
