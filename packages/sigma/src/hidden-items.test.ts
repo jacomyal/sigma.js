@@ -2,11 +2,11 @@ import Graph from "graphology";
 import { SerializedGraph } from "graphology-types";
 import Sigma from "sigma";
 import { pathCurved, pathLine } from "sigma/rendering";
-import { Coordinates, DEFAULT_STYLES } from "sigma/types";
+import { Coordinates, DEFAULT_STYLES, SigmaOptions } from "sigma/types";
 import { createElement } from "sigma/utils";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { simulateMouseEvent, wait } from "./_test-helpers";
+import { findPickingPosition, simulateMouseEvent, wait } from "./_test-helpers";
 
 let instances: Sigma[] = [];
 
@@ -145,5 +145,92 @@ describe("Hidden edges and path attributes (regression #1549 - part 2)", () => {
   test("the curved edge stays hoverable on its arc while another edge is hidden", async () => {
     const sigma = await mount({ hiddenEdge: "e1" });
     expect(await hover(sigma, OVER_E2_ARC)).toEqual(["e2"]);
+  });
+});
+
+// Bug: edge buffers and the label grid depend on node visibility, but a state
+// change only rewrote the node itself. Edges of a node hidden through state
+// stayed on screen, and showing it again did not bring its edges and label back.
+describe("Nodes hidden and shown through state", () => {
+  async function mount(options: Pick<SigmaOptions, "nodeReducer"> = {}) {
+    const graph = new Graph();
+    graph.import({
+      nodes: [
+        { key: "n1", attributes: { x: 0, y: 0, size: 10, label: "N1" } },
+        { key: "n2", attributes: { x: 50, y: 50, size: 10, label: "N2" } },
+        { key: "n3", attributes: { x: 50, y: 0, size: 10, label: "N3" } },
+      ],
+      edges: [
+        { key: "e12", source: "n1", target: "n2", attributes: { size: 10 } },
+        { key: "e23", source: "n2", target: "n3", attributes: { size: 10 } },
+      ],
+    });
+    const sigma = new Sigma(graph, createContainer(), { settings: { enableEdgeEvents: true }, ...options });
+    instances.push(sigma);
+    await wait(100);
+    return sigma;
+  }
+
+  function getPickableEdges(sigma: Sigma): string[] {
+    return sigma
+      .getGraph()
+      .edges()
+      .filter((edge) => findPickingPosition(sigma, "edge", edge));
+  }
+
+  test("edges follow the visibility of their extremities", async () => {
+    const sigma = await mount();
+    expect(getPickableEdges(sigma)).toEqual(["e12", "e23"]);
+
+    sigma.setNodeState("n1", { isHidden: true });
+    await wait(100);
+    expect(getPickableEdges(sigma)).toEqual(["e23"]);
+
+    sigma.setNodeState("n1", { isHidden: false });
+    await wait(100);
+    expect(getPickableEdges(sigma)).toEqual(["e12", "e23"]);
+  });
+
+  test("edges follow the visibility set by a nodeReducer", async () => {
+    const sigma = await mount({
+      nodeReducer: (_key, data, _attrs, state) => ({
+        ...data,
+        visibility: state.isHighlighted ? "hidden" : "visible",
+      }),
+    });
+    expect(getPickableEdges(sigma)).toEqual(["e12", "e23"]);
+
+    sigma.setNodeState("n1", { isHighlighted: true });
+    await wait(100);
+    expect(getPickableEdges(sigma)).toEqual(["e23"]);
+
+    sigma.setNodeState("n1", { isHighlighted: false });
+    await wait(100);
+    expect(getPickableEdges(sigma)).toEqual(["e12", "e23"]);
+  });
+
+  test("a node hidden during the last full refresh gets its label back when shown", async () => {
+    const sigma = await mount();
+    sigma.setNodeState("n1", { isHidden: true });
+    sigma.refresh();
+    expect([...sigma.getNodeDisplayedLabels()].sort()).toEqual(["n2", "n3"]);
+
+    sigma.setNodeState("n1", { isHidden: false });
+    await wait(100);
+    expect([...sigma.getNodeDisplayedLabels()].sort()).toEqual(["n1", "n2", "n3"]);
+  });
+
+  test("state changes that keep every node visible do not reprocess the graph", async () => {
+    const sigma = await mount();
+    const onProcess = vi.fn();
+    sigma.addListener("beforeProcess", onProcess);
+
+    sigma.setNodeState("n1", { isHighlighted: true });
+    await wait(100);
+    expect(onProcess).not.toHaveBeenCalled();
+
+    sigma.setNodeState("n1", { isHidden: true });
+    await wait(100);
+    expect(onProcess).toHaveBeenCalledTimes(1);
   });
 });
