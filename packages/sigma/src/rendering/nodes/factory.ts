@@ -12,7 +12,7 @@ import { Attributes } from "graphology-types";
 
 import Sigma from "../../sigma";
 import { LabelDisplayData, NodeDisplayData, RenderParams } from "../../types";
-import { indexToColor } from "../../utils";
+import { type DepthRanges, indexToColor } from "../../utils";
 import {
   AttrDescriptor,
   HIDDEN_ITEM_INDEX,
@@ -396,10 +396,10 @@ export function createNodeProgram<
       });
     }
 
-    render(params: RenderParams, offset?: number, count?: number): void {
-      // Regenerate before render() binds the program, so the frame draws with the new one
+    renderRanges(params: RenderParams, ranges: DepthRanges[string]): void {
+      // Regenerate before renderRanges() binds the program, so the frame draws with the new one
       this.maybeRegenerateShaders();
-      super.render(params, offset, count);
+      super.renderRanges(params, ranges);
     }
 
     protected renderProgram(params: RenderParams, programInfo: ProgramInfo): void {
