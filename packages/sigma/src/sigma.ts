@@ -999,7 +999,8 @@ export default class Sigma<
   /**
    * Rebuilds the node/edge program buffers from the data caches. Runs whenever
    * `pendingProcess` is set: on a structural change, or when refreshState()
-   * escalates an in-place refresh that changed an item's render order.
+   * escalates an in-place refresh that changed an item's render order, or a
+   * node's visibility.
    */
   private processData(): void {
     this.emit("beforeProcess");
@@ -1056,8 +1057,8 @@ export default class Sigma<
     this.needToRefreshState = false;
     this.stateManager.clearDirtyTracking();
 
-    // refreshState() can escalate to a reprocess (a zIndex change is a
-    // reordering, which an in-place refresh cannot apply).
+    // refreshState() can escalate to a reprocess (an in-place refresh cannot
+    // apply a zIndex change or a node visibility change).
     if (this.pendingProcess !== "none") this.processData();
 
     // Clearing the canvases
@@ -2818,16 +2819,20 @@ export default class Sigma<
     // A zIndex change reorders items, which an in-place refresh cannot apply
     // (render order is buffer order). Track it and escalate to a reprocess below.
     let orderChanged = false;
+    // Edge buffers and the label grid depend on node visibility, and only a
+    // reprocess rebuilds them.
+    let visibilityChanged = false;
+
+    const refreshNode = (node: string) => {
+      if (this.refreshNodeState(node)) orderChanged = true;
+      if (this.internals.nodeDataCache[node].visibility !== this.prevNodeVisibilities[node]) visibilityChanged = true;
+    };
 
     // Nodes
     if (needFullNodeRefresh) {
-      this.internals.graph.forEachNode((node) => {
-        if (this.refreshNodeState(node)) orderChanged = true;
-      });
+      this.internals.graph.forEachNode(refreshNode);
     } else if (this.internals.nodeStyleAnalysis.dependency !== "static") {
-      for (const node of this.stateManager.dirtyNodes) {
-        if (this.refreshNodeState(node)) orderChanged = true;
-      }
+      for (const node of this.stateManager.dirtyNodes) refreshNode(node);
     }
 
     // Edges
@@ -2850,6 +2855,7 @@ export default class Sigma<
 
     // render() runs the escalated reprocess right after refreshState().
     if (orderChanged) this.pendingProcess = "full";
+    else if (visibilityChanged) this.pendingProcess = "nodes";
   }
 
   /**

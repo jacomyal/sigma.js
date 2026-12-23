@@ -22,7 +22,7 @@ Rendering happens in two phases:
 1. **Process**: Sigma evaluates style rules against graph attributes and element state, runs reducers, computes display data for every node and edge, and uploads the results to the GPU via data textures.
 2. **Render**: Sigma issues WebGL draw calls for each depth layer. Labels, backdrops, and extremities are all drawn in the same pass.
 
-Processing is expensive (it is CPU side, touches every element). Rendering is cheap (it reuses the GPU buffers from the last process). Sigma only re-processes when graph data changes. For state-only changes, sigma takes a lighter path: it re-evaluates styles in-place without rebuilding program arrays, then renders. Camera movements only trigger a render.
+Processing is expensive (it is CPU side, touches every element). Rendering is cheap (it reuses the GPU buffers from the last process). Sigma only re-processes when graph data changes. For state-only changes, sigma takes a lighter path: it re-evaluates styles in-place without rebuilding program arrays, then renders. State changes that hide or show nodes, or that change a `zIndex`, do trigger a reprocess. Camera movements only trigger a render.
 
 :::note
 There are various optimizations within sigma that need to be further documented yet, but basically, as a rule of thumb, data updates that only change some items effective styles should cost **much less** than full graph updates.
