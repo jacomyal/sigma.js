@@ -11,7 +11,7 @@ import { Attributes } from "graphology-types";
 
 import Sigma from "../../sigma";
 import { EdgeDisplayData, NodeDisplayData, RenderParams } from "../../types";
-import { floatColor, indexToColor } from "../../utils";
+import { type DepthRanges, floatColor, indexToColor } from "../../utils";
 import {
   AttrDescriptor,
   AttributeLayout,
@@ -458,10 +458,10 @@ export function createEdgeProgram<
       });
     }
 
-    render(params: RenderParams, offset?: number, count?: number): void {
-      // Regenerate before render() binds the program, so the frame draws with the new one
+    renderRanges(params: RenderParams, ranges: DepthRanges[string]): void {
+      // Regenerate before renderRanges() binds the program, so the frame draws with the new one
       this.maybeRegenerateShaders();
-      super.render(params, offset, count);
+      super.renderRanges(params, ranges);
     }
 
     protected renderProgram(params: RenderParams, programInfo: ProgramInfo): void {

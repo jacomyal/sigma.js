@@ -8,7 +8,9 @@
 import Graph from "graphology";
 import Sigma from "sigma";
 import { createElement } from "sigma/utils";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
+
+import { findPickingPosition } from "./_test-helpers";
 
 function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()));
@@ -407,6 +409,46 @@ describe("State refresh: depth and zIndex", () => {
     sigma.setNodeState("n1", { isHighlighted: true });
     await nextFrame();
     expect(sigma.getNodeDisplayData("n1")?.zIndex).toBe(5);
+
+    sigma.kill();
+    container.remove();
+  });
+});
+
+describe("State refresh: items scattered across depth layers", () => {
+  test("program setups do not grow with the number of moved items", async () => {
+    const graph = new Graph();
+    for (let i = 0; i < 20; i++) graph.addNode(`n${i}`, { x: (i % 5) * 20, y: Math.floor(i / 5) * 20 });
+    for (let i = 0; i < 19; i++) graph.addEdgeWithKey(`e${i}`, `n${i}`, `n${i + 1}`);
+
+    const container = createElement("div", { width: "300px", height: "300px" });
+    document.body.append(container);
+    const sigma = new Sigma(graph, container, {
+      styles: {
+        nodes: [{ size: 5 }, { whenState: "isHighlighted", then: { depth: "topNodes" } }],
+        edges: [{ size: 1 }, { whenState: "isHighlighted", then: { depth: "topEdges" } }],
+      },
+    });
+    await nextFrame();
+
+    const useProgram = vi.spyOn(sigma["webGLContext"]!, "useProgram");
+    const countSetups = () => {
+      useProgram.mockClear();
+      sigma["render"]();
+      return useProgram.mock.calls.length;
+    };
+
+    // One moved item of each kind already gives every layer something to draw
+    sigma.setNodeState("n1", { isHighlighted: true });
+    sigma.setEdgeState("e1", { isHighlighted: true });
+    const setups = countSetups();
+
+    // Every other item moves, so no two neighbors share a layer
+    const odd = (key: string) => +key.slice(1) % 2 === 1;
+    sigma.setNodesState(graph.filterNodes(odd), { isHighlighted: true });
+    sigma.setEdgesState(graph.filterEdges(odd), { isHighlighted: true });
+    expect(countSetups()).toBe(setups);
+    graph.forEachNode((node) => expect(findPickingPosition(sigma, "node", node), node).not.toBeNull());
 
     sigma.kill();
     container.remove();

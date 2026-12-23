@@ -9,6 +9,7 @@ import { Attributes } from "graphology-types";
 
 import type Sigma from "../sigma";
 import type { RenderParams } from "../types";
+import type { DepthRanges } from "../utils/fragments";
 import { UniformSpecification } from "./nodes";
 import {
   InstancedProgramDefinition,
@@ -125,6 +126,7 @@ export abstract class Program<
 
   protected renderOffset = 0;
   protected renderCount = -1;
+  private renderedRanges: DepthRanges[string] = [];
 
   // DEBUG_logRenderStats:
   // counters accumulated across a frame's render() calls, read and reset by
@@ -292,10 +294,7 @@ export abstract class Program<
       }
 
       // Handle "instance specific" data (things that vary for each item):
-      gl.bindBuffer(gl.ARRAY_BUFFER, program.buffer);
-
-      offset = this.renderOffset * this.ATTRIBUTES_ITEMS_COUNT * Float32Array.BYTES_PER_ELEMENT;
-      this.ATTRIBUTES.forEach((attr) => (offset += this.bindAttribute(attr, program, offset, true)));
+      this.bindInstanceAttributes(program);
       if (this.uploadedGeneration.get(buffer) !== this.bufferGeneration) {
         gl.bufferData(gl.ARRAY_BUFFER, this.floats, gl.DYNAMIC_DRAW);
         this.uploadedGeneration.set(buffer, this.bufferGeneration);
@@ -305,6 +304,18 @@ export abstract class Program<
     }
 
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  }
+
+  /**
+   * Binds the instance buffer, and points the per-instance attributes at the
+   * item at `renderOffset`.
+   */
+  private bindInstanceAttributes(program: ProgramInfo): void {
+    const { gl, buffer } = program;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+
+    let offset = this.renderOffset * this.ATTRIBUTES_ITEMS_COUNT * Float32Array.BYTES_PER_ELEMENT;
+    this.ATTRIBUTES.forEach((attr) => (offset += this.bindAttribute(attr, program, offset, true)));
   }
 
   protected unbindProgram(program: ProgramInfo): void {
@@ -410,9 +421,32 @@ export abstract class Program<
     gl.useProgram(program);
     this.setUniforms(params, programInfo);
     this.drawWebGL(this.METHOD, programInfo);
+
+    // bindProgram() and setUniforms() are only needed once per pass: the next
+    // ranges just move the instance attributes
+    for (let i = 1; i < this.renderedRanges.length; i++) {
+      this.selectRange(i);
+      if (this.isInstanced) this.bindInstanceAttributes(programInfo);
+      this.drawWebGL(this.METHOD, programInfo);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
+  }
+
+  private selectRange(index: number): void {
+    const { offset, count } = this.renderedRanges[index];
+    this.renderOffset = offset;
+    this.renderCount = count;
   }
 
   render(params: RenderParams, offset?: number, count?: number): void {
+    this.renderRanges(params, [{ offset: offset ?? 0, count: count ?? -1 }]);
+  }
+
+  /**
+   * Renders several ranges of items, in order, with a single program setup per
+   * pass.
+   */
+  renderRanges(params: RenderParams, ranges: DepthRanges[string]): void {
     if (!this.shadersLogged && this.renderer?.getSetting("DEBUG_logShaders")) {
       this.shadersLogged = true;
       // eslint-disable-next-line no-console
@@ -425,16 +459,16 @@ export abstract class Program<
       });
     }
 
-    if (this.hasNothingToRender()) return;
+    if (this.hasNothingToRender() || !ranges.length) return;
 
-    this.renderOffset = offset ?? 0;
-    this.renderCount = count ?? -1;
+    this.renderedRanges = ranges;
 
     const gl = this.normalProgram.gl;
 
     // Pass 1: Render to screen (with blending enabled).
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, params.width * params.pixelRatio, params.height * params.pixelRatio);
+    this.selectRange(0);
     this.bindProgram(this.normalProgram);
     this.renderProgram(params, this.normalProgram);
     this.unbindProgram(this.normalProgram);
@@ -446,6 +480,7 @@ export abstract class Program<
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, params.pickingFrameBuffer);
       gl.viewport(0, 0, pickingWidth, pickingHeight);
+      this.selectRange(0);
       this.bindProgram(this.pickProgram);
       this.renderProgram(params, this.pickProgram);
       this.unbindProgram(this.pickProgram);

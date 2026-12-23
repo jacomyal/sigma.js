@@ -1208,9 +1208,7 @@ export default class Sigma<
       // Edges in this depth
       const edgeRanges = this.depthRanges.edges[depth];
       if (edgeRanges && (!this.internals.settings.hideEdgesOnMove || !moving)) {
-        for (const { offset, count } of edgeRanges) {
-          if (count > 0) this.edgeProgram.render(edgeParams, offset, count);
-        }
+        this.edgeProgram.renderRanges(edgeParams, edgeRanges);
       }
 
       // Edge labels for this depth (backgrounds first so they paint under the
@@ -1237,11 +1235,7 @@ export default class Sigma<
 
       // Nodes in this depth
       const nodeRanges = this.depthRanges.nodes[depth];
-      if (nodeRanges) {
-        for (const { offset, count } of nodeRanges) {
-          if (count > 0) this.nodeProgram.render(params, offset, count);
-        }
-      }
+      if (nodeRanges) this.nodeProgram.renderRanges(params, nodeRanges);
 
       if (!showLabels) continue;
 
