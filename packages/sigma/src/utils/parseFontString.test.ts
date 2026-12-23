@@ -84,6 +84,35 @@ describe("parseFontString", () => {
     expect(parseFontString("oblique Verdana")).toEqual({ family: "Verdana", weight: "normal", style: "oblique" });
   });
 
+  test("it should handle oblique style with an angle", () => {
+    // CSS font-style allows "oblique <angle>", and the angle belongs to the
+    // style, not to the family name:
+    expect(parseFontString("oblique 10deg Verdana, sans-serif")).toEqual({
+      family: "Verdana, sans-serif",
+      weight: "normal",
+      style: "oblique 10deg",
+    });
+    expect(parseFontString("oblique -20deg bold Verdana")).toEqual({
+      family: "Verdana",
+      weight: "bold",
+      style: "oblique -20deg",
+    });
+    expect(parseFontString("bold oblique 0.25turn Verdana")).toEqual({
+      family: "Verdana",
+      weight: "bold",
+      style: "oblique 0.25turn",
+    });
+  });
+
+  test("it should not treat an out-of-range oblique angle as part of the style", () => {
+    // CSS restricts oblique angles to [-90deg, 90deg]:
+    expect(parseFontString("oblique 120deg Verdana")).toEqual({
+      family: "120deg Verdana",
+      weight: "normal",
+      style: "oblique",
+    });
+  });
+
   test("it should handle bolder and lighter weights", () => {
     expect(parseFontString("bolder Arial")).toEqual({ family: "Arial", weight: "bolder", style: "normal" });
     expect(parseFontString("lighter Arial")).toEqual({ family: "Arial", weight: "lighter", style: "normal" });
