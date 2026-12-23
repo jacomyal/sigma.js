@@ -1,5 +1,3 @@
-import { NodeDisplayData } from "sigma/types";
-
 import type { AnySigma } from "./types";
 
 /**
@@ -10,9 +8,12 @@ import type { AnySigma } from "./types";
 export function getNodesInViewport(sigma: AnySigma): string[] {
   const { width, height } = sigma.getDimensions();
   const graph = sigma.getGraph();
-  return graph.filterNodes((_, attributes) => {
-    const data = attributes as NodeDisplayData;
-    const { x, y } = sigma.graphToViewport(data);
+  return graph.filterNodes((node) => {
+    // Use the display data, so that hidden nodes are excluded and the
+    // position and size are the ones actually rendered:
+    const data = sigma.getNodeDisplayData(node);
+    if (!data || data.visibility === "hidden") return false;
+    const { x, y } = sigma.framedGraphToViewport(data);
     const size = Math.max(sigma.scaleSize(data.size), sigma.getSetting("minNodeSize"));
     return x + size >= 0 && x - size <= width && y + size >= 0 && y - size <= height;
   });
