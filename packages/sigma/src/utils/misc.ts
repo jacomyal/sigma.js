@@ -15,6 +15,26 @@ function isNumericFontWeight(token: string): boolean {
 }
 
 /**
+ * CSS font-style allows "oblique <angle>", with the angle restricted to
+ * [-90deg, 90deg]. A token only counts as that angle inside that range, so
+ * an out-of-range angle stays part of the family, as before.
+ */
+function isObliqueAngle(token: string): boolean {
+  const match = token.match(/^([+-]?(?:\d+(?:\.\d+)?|\.\d+))(deg|grad|rad|turn)$/);
+  if (!match) return false;
+  const amount = Number(match[1]);
+  const degrees =
+    match[2] === "grad"
+      ? amount * 0.9
+      : match[2] === "rad"
+        ? (amount * 180) / Math.PI
+        : match[2] === "turn"
+          ? amount * 360
+          : amount;
+  return degrees >= -90 && degrees <= 90;
+}
+
+/**
  * Parses a CSS-like font string into separate family, weight, and style.
  * Handles strings like "bold Arial, sans-serif" or "italic Georgia, serif".
  * Keywords "normal" are consumed but treated as default.
@@ -34,6 +54,12 @@ export function parseFontString(font: string): { family: string; weight: string;
     if (FONT_STYLE_KEYWORDS.has(lower)) {
       style = lower;
       familyStart = i + 1;
+      // "oblique <angle>": the angle belongs to the style, not the family:
+      if (lower === "oblique" && i + 1 < parts.length && isObliqueAngle(parts[i + 1].toLowerCase())) {
+        style = `oblique ${parts[i + 1].toLowerCase()}`;
+        familyStart = i + 2;
+        i++;
+      }
     } else if (FONT_WEIGHT_KEYWORDS.has(lower) || isNumericFontWeight(lower)) {
       weight = lower;
       familyStart = i + 1;
