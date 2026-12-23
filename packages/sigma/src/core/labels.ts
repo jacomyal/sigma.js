@@ -47,7 +47,10 @@ export class LabelGrid {
   cellSize = 0;
   columns = 0;
   rows = 0;
-  cells: Record<number, Array<LabelCandidate>> = {};
+  // Keyed by "column:row", so cells outside the grid (nodes beyond a
+  // custom bbox or a frozen extent) keep their own cell instead of
+  // wrapping onto a cell inside the grid.
+  cells: Record<string, Array<LabelCandidate>> = {};
 
   resizeAndClear(dimensions: Dimensions, cellSize: number): void {
     this.width = dimensions.width;
@@ -61,11 +64,11 @@ export class LabelGrid {
     this.cells = {};
   }
 
-  private getIndex(pos: Coordinates): number {
+  private getIndex(pos: Coordinates): string {
     const xIndex = Math.floor(pos.x / this.cellSize);
     const yIndex = Math.floor(pos.y / this.cellSize);
 
-    return yIndex * this.columns + xIndex;
+    return `${xIndex}:${yIndex}`;
   }
 
   add(key: string, size: number, pos: Coordinates): void {
@@ -111,21 +114,38 @@ export class LabelGrid {
     const labels: string[] = [];
 
     if (viewport) {
-      // Viewport-aware query: only iterate cells within the viewport
-      const minCol = Math.max(0, Math.floor(viewport.x1 / this.cellSize));
-      const maxCol = Math.min(this.columns - 1, Math.floor(viewport.x2 / this.cellSize));
-      const minRow = Math.max(0, Math.floor(viewport.y1 / this.cellSize));
-      const maxRow = Math.min(this.rows - 1, Math.floor(viewport.y2 / this.cellSize));
+      // Viewport-aware query: only iterate cells within the viewport. The
+      // viewport is in null-camera space, so it can extend beyond the
+      // grid when the camera shows nodes outside the default framing;
+      // those cells must be queried too. When the viewport covers more
+      // cells than are populated (zoomed far out), scanning the populated
+      // cells is cheaper than walking the whole range.
+      const minCol = Math.floor(viewport.x1 / this.cellSize);
+      const maxCol = Math.floor(viewport.x2 / this.cellSize);
+      const minRow = Math.floor(viewport.y1 / this.cellSize);
+      const maxRow = Math.floor(viewport.y2 / this.cellSize);
+      const cellKeys = Object.keys(this.cells);
 
-      for (let row = minRow; row <= maxRow; row++) {
-        for (let col = minCol; col <= maxCol; col++) {
-          const index = row * this.columns + col;
+      if ((maxCol - minCol + 1) * (maxRow - minRow + 1) > cellKeys.length) {
+        for (const index of cellKeys) {
+          const [col, row] = index.split(":").map(Number);
+          if (col < minCol || col > maxCol || row < minRow || row > maxRow) continue;
+
           const cell = this.cells[index];
-
-          if (!cell) continue;
-
           for (let i = 0; i < Math.min(labelsToDisplayPerCell, cell.length); i++) {
             labels.push(cell[i].key);
+          }
+        }
+      } else {
+        for (let row = minRow; row <= maxRow; row++) {
+          for (let col = minCol; col <= maxCol; col++) {
+            const cell = this.cells[`${col}:${row}`];
+
+            if (!cell) continue;
+
+            for (let i = 0; i < Math.min(labelsToDisplayPerCell, cell.length); i++) {
+              labels.push(cell[i].key);
+            }
           }
         }
       }
