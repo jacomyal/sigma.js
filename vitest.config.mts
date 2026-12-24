@@ -14,6 +14,7 @@ const UNIT_PACKAGES = [
   "utils",
   "layer-leaflet",
   "layer-maplibre",
+  "layer-webgl",
   "layout-fa2-gpu",
 ];
 

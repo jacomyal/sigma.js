@@ -19,16 +19,18 @@ export function createContoursProgram<
     ...DEFAULT_CONTOURS_OPTIONS,
     ...(options || {}),
   };
+  // The fragment shader numbers the levels from the highest threshold to the lowest:
+  const sortedLevels = [...levels].sort((a, b) => b.threshold - a.threshold);
 
   return createDensitySplatProgram<N, E, G>(
     nodes,
     { radius, zoomToRadiusRatioFunction, getWeight },
     {
       definition: {
-        FRAGMENT_SHADER_SOURCE: getFragmentShader({ levels, border, feather }),
+        FRAGMENT_SHADER_SOURCE: getFragmentShader({ levels: sortedLevels, border, feather }),
         DATA_UNIFORMS: [
           "u_densityTexture",
-          ...levels.map((_, i) => `u_levelColor_${i + 1}`),
+          ...sortedLevels.map((_, i) => `u_levelColor_${i + 1}`),
           ...(border ? ["u_borderColor"] : []),
         ],
         CAMERA_UNIFORMS: [],
@@ -36,7 +38,7 @@ export function createContoursProgram<
       cacheUniforms: ({ gl, uniformLocations }: ProgramInfo) => {
         gl.uniform1i(uniformLocations.u_densityTexture, 0);
 
-        levels.forEach(({ color }, i) => {
+        sortedLevels.forEach(({ color }, i) => {
           const location = uniformLocations[`u_levelColor_${i + 1}`];
           const [r, g, b, a] = colorToArray(color || "#0000");
           gl.uniform4f(location, r / 255, g / 255, b / 255, a / 255);
