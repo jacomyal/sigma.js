@@ -66,4 +66,13 @@ describe("createContoursProgram", () => {
       expect(getColorAtDensity(sigma, levels, 0.9)).toEqual(BLUE);
     });
   });
+
+  test<SigmaTestContext>("contours should disappear with their last node", ({ sigma }) => {
+    sigma.getGraph().addNode("other", { x: 0, y: 0, size: 0 });
+    bindWebGLLayer("nodes", sigma, createContoursProgram(["node"], { levels: [LOW] }));
+    expect(getCenterColor(sigma)).toEqual(RED);
+
+    sigma.getGraph().dropNode("node");
+    expect(getCenterColor(sigma)).toEqual(TRANSPARENT);
+  });
 });
