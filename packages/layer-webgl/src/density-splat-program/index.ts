@@ -167,8 +167,6 @@ export function createDensitySplatProgram<
     // Offscreen density splatting — called by sigma before the depth loop.
     // Sigma restores framebuffer, viewport, and blend state after all preRender calls.
     preRender(params: RenderParams): void {
-      if (this.nodeCount === 0) return;
-
       const gl = this.normalProgram.gl;
       const canvas = gl.canvas as HTMLCanvasElement;
 
@@ -178,6 +176,9 @@ export function createDensitySplatProgram<
       gl.viewport(0, 0, this.densityWidth, this.densityHeight);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
+
+      // The density must be cleared even without nodes, or the last one drawn would remain
+      if (this.nodeCount === 0) return;
 
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
