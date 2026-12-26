@@ -152,12 +152,11 @@ export default function bindMaplibreLayer(
     }
   }
 
-  // When the map is ready, start syncing
-  map.once("load", () => {
-    sigma.on("afterRender", syncMapFromSigma);
-    sigma.on("resize", fnOnResize);
-    sigma.on("kill", clean);
-  });
+  // Bind without waiting for the map "load" event: the camera can move, and
+  // sigma can be killed, while the style is still loading
+  sigma.on("afterRender", syncMapFromSigma);
+  sigma.on("resize", fnOnResize);
+  sigma.on("kill", clean);
 
   return {
     clean,

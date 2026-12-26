@@ -3,7 +3,7 @@ import Graph from "graphology";
 import { SerializedGraph } from "graphology-types";
 import Sigma from "sigma";
 import { createElement } from "sigma/utils";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 const GRAPH: Pick<SerializedGraph, "nodes" | "edges"> = {
   nodes: [
@@ -49,5 +49,23 @@ describe("@sigma/layer-maplibre", () => {
 
     expect(prevSettings).not.toEqual(settings);
     expect(sigma.getSettings()).toEqual(prevSettings);
+  });
+  test<SigmaTestContext>("killing sigma before the map is loaded should remove the map", ({ sigma }) => {
+    const { map } = bindMapLayer(sigma, { mapOptions: { style: undefined } });
+    const remove = vi.spyOn(map, "remove");
+
+    sigma.kill();
+
+    expect(remove).toHaveBeenCalledOnce();
+  });
+  test<SigmaTestContext>("the map should follow the camera before it is loaded", ({ sigma }) => {
+    const { map, clean } = bindMapLayer(sigma, { mapOptions: { style: undefined } });
+    const fitBounds = vi.spyOn(map, "fitBounds");
+
+    sigma.getCamera().setState({ ratio: 0.5 });
+    sigma.refresh();
+
+    expect(fitBounds).toHaveBeenCalled();
+    clean();
   });
 });
