@@ -18,7 +18,13 @@
  */
 import { Attributes } from "graphology-types";
 
-import { DEFAULT_SDF_ATLAS_OPTIONS, GlyphMetrics, SDFAtlasManager } from "../../../core/sdf-atlas";
+import {
+  DEFAULT_SDF_ATLAS_OPTIONS,
+  GlyphMetrics,
+  SDFAtlasManager,
+  needsShaping,
+  splitGlyphs,
+} from "../../../core/sdf-atlas";
 import type Sigma from "../../../sigma";
 import type { EdgeLabelDisplayData, EdgeLabelPosition, RenderParams } from "../../../types";
 import { floatColor } from "../../../utils";
@@ -101,6 +107,8 @@ interface EdgeLabelGlyphCache {
   xOffsets: number[];
   /** Total label width (in atlas font size pixels) */
   totalWidth: number;
+  /** Whether glyphs are slices of one shaped text, that must stay joined */
+  isSliced: boolean;
 }
 
 // ============================================================================
@@ -274,7 +282,7 @@ export function createEdgeLabelProgram<
 
           // Atlas texture coordinates and margin
           { name: "a_texCoords", size: 4, type: FLOAT }, // (x, y, width, height)
-          { name: "a_labelParams", size: 2, type: FLOAT }, // (margin, atlas layer)
+          { name: "a_labelParams", size: 3, type: FLOAT }, // (margin, atlas layer, is sliced)
 
           // Appearance
           { name: "a_color", size: 4, type: UNSIGNED_BYTE, normalized: true },
@@ -318,17 +326,29 @@ export function createEdgeLabelProgram<
       const xOffsets: number[] = [];
       let xOffset = 0;
 
-      for (const char of text) {
-        const charCode = char.codePointAt(0);
-        if (charCode === undefined) {
-          glyphs.push(undefined);
-          xOffsets.push(xOffset);
-          continue;
-        }
+      // A shaped text is a single wide glyph: it is cut in slices, that follow
+      // the path like characters do
+      const isSliced = needsShaping(text);
 
-        const glyph = this.atlasManager.getGlyph(charCode, fontKey);
-        glyphs.push(glyph);
-        xOffsets.push(xOffset);
+      for (const char of splitGlyphs(text)) {
+        const glyph = this.atlasManager.getGlyph(char, fontKey);
+
+        if (glyph && isSliced) {
+          const sliceWidth = glyph.atlasWidth / text.length;
+          for (let i = 0; i < text.length; i++) {
+            glyphs.push({
+              ...glyph,
+              advance: sliceWidth / glyph.atlasScale,
+              bearingX: 0,
+              atlasX: glyph.atlasX + i * sliceWidth,
+              atlasWidth: sliceWidth,
+            });
+            xOffsets.push(glyph.bearingX + (i * sliceWidth) / glyph.atlasScale);
+          }
+        } else {
+          glyphs.push(glyph);
+          xOffsets.push(xOffset);
+        }
 
         if (glyph) {
           xOffset += glyph.advance;
@@ -339,6 +359,7 @@ export function createEdgeLabelProgram<
         glyphs,
         xOffsets,
         totalWidth: xOffset,
+        isSliced,
       });
     }
 
@@ -362,7 +383,7 @@ export function createEdgeLabelProgram<
      *
      * Atlas:
      * - a_texCoords (4): Texture coordinates
-     * - a_labelParams (2): Margin, atlas layer
+     * - a_labelParams (3): Margin, atlas layer, is sliced
      *
      * Appearance:
      * - a_color (1): Packed RGBA color
@@ -415,8 +436,8 @@ export function createEdgeLabelProgram<
       floats[i++] = positionToMode(labelData.position);
 
       // a_charDims: (charSize.x, charSize.y, charOffset.x, charOffset.y)
-      floats[i++] = glyph.atlasWidth; // includes SDF buffer
-      floats[i++] = glyph.atlasHeight; // includes SDF buffer
+      floats[i++] = glyph.atlasWidth / glyph.atlasScale; // includes SDF buffer
+      floats[i++] = glyph.atlasHeight / glyph.atlasScale; // includes SDF buffer
       floats[i++] = glyph.bearingX;
       floats[i++] = -glyph.bearingY; // flip Y for screen coords
 
@@ -426,11 +447,12 @@ export function createEdgeLabelProgram<
       floats[i++] = glyph.atlasWidth;
       floats[i++] = glyph.atlasHeight;
 
-      // a_labelParams: (margin, atlas layer)
+      // a_labelParams: (margin, atlas layer, is sliced)
       // Use program-level margin override if specified, otherwise use labelData.margin
       const effectiveMargin = GeneratedEdgeLabelProgram.labelMargin ?? labelData.margin;
       floats[i++] = effectiveMargin;
       floats[i++] = glyph.atlasIndex;
+      floats[i++] = cache.isSliced ? 1 : 0;
 
       // a_color: packed RGBA
       floats[i++] = color;
@@ -656,19 +678,7 @@ export function createEdgeLabelProgram<
      * the edge label and background shaders for `a_totalTextWidth`.
      */
     measureLabelAtlasWidth(text: string, fontKey?: string): number {
-      const actualFontKey = fontKey || this.defaultFontKey;
-
-      this.atlasManager.ensureGlyphs(text, actualFontKey);
-      if (this.atlasManager.hasPendingGlyphs()) this.atlasManager.flush();
-
-      let width = 0;
-      for (const char of text) {
-        const cp = char.codePointAt(0);
-        if (cp === undefined) continue;
-        const glyph = this.atlasManager.getGlyph(cp, actualFontKey);
-        if (glyph) width += glyph.advance;
-      }
-      return width;
+      return this.atlasManager.measureGlyphs(text, fontKey || this.defaultFontKey).width;
     }
 
     /**

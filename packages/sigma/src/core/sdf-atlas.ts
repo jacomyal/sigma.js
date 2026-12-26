@@ -18,7 +18,7 @@ import { EventEmitter } from "events";
  * Metrics for a single glyph in the atlas.
  */
 export interface GlyphMetrics {
-  /** Character code (Unicode code point) */
+  /** Character code (Unicode code point, the first one for shaped text) */
   charCode: number;
   /** Glyph width in pixels (at base font size) */
   width: number;
@@ -40,6 +40,8 @@ export interface GlyphMetrics {
   atlasHeight: number;
   /** Index of the atlas texture (for multiple texture support) */
   atlasIndex: number;
+  /** Atlas pixels per pixel at base font size: 1 for characters, less for shaped text */
+  atlasScale: number;
 }
 
 /**
@@ -95,7 +97,49 @@ export const DEFAULT_SDF_ATLAS_OPTIONS: SDFAtlasOptions = {
  */
 const GLYPH_MARGIN = 2;
 
+/**
+ * Font size of shaped text in the atlas. Each shaped text takes its own room
+ * there, so it is drawn smaller than characters, which all labels share.
+ */
+const SHAPED_TEXT_FONT_SIZE = 32;
+
+/**
+ * Matches text that cannot be drawn one character at a time. It is built from
+ * strings, as Babel expands Unicode properties to long lists in regex literals.
+ */
+const SHAPED_TEXT_REGEX = new RegExp(
+  "[" +
+    // Combining marks
+    String.raw`\p{M}` +
+    // Emoji sequences: flags, skin tones, and emojis joined together
+    String.raw`\p{RI}\p{EMod}\u200d` +
+    // Thai and Lao vowels that lean on the previous letter
+    String.raw`\u0e33\u0eb3` +
+    // Hangul jamo, and Mongolian
+    String.raw`\u1100-\u11ff\u1807-\u18aa` +
+    // Right-to-left scripts
+    String.raw`\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc\u{10800}-\u{10fff}\u{1e800}-\u{1efff}` +
+    "]",
+  "u",
+);
+
 const INF = 1e20;
+
+/**
+ * Checks if a text must be drawn as a whole, for the browser to join, reorder
+ * and combine its characters.
+ */
+export function needsShaping(text: string): boolean {
+  return SHAPED_TEXT_REGEX.test(text);
+}
+
+/**
+ * Splits a text into what the atlas stores as one glyph each: its characters,
+ * or the whole text when it needs shaping.
+ */
+export function splitGlyphs(text: string): Iterable<string> {
+  return needsShaping(text) ? [text] : text;
+}
 
 // ============================================================================
 // SDF glyph generation
@@ -121,7 +165,9 @@ interface SDFGlyph {
  */
 interface SDFGeneratorState {
   ctx: CanvasRenderingContext2D;
-  canvasSize: number;
+  canvasWidth: number;
+  canvasHeight: number;
+  scale: number;
   gridOuter: Float64Array;
   gridInner: Float64Array;
   f: Float64Array;
@@ -130,31 +176,55 @@ interface SDFGeneratorState {
 }
 
 function createSDFGenerator(
+  font: FontDescriptor,
   fontSize: number,
-  fontFamily: string,
-  fontWeight: string,
-  fontStyle: string,
-  buffer: number,
+  canvasWidth: number,
+  canvasHeight = canvasWidth,
+  scale = 1,
 ): SDFGeneratorState {
-  const canvasSize = fontSize + buffer * 4;
-
   const canvas = document.createElement("canvas");
-  canvas.width = canvasSize;
-  canvas.height = canvasSize;
+  canvas.width = canvasWidth;
+  canvas.height = canvasHeight;
   const ctx = canvas.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
-  ctx.font = `${fontStyle} ${fontWeight} ${fontSize}px ${fontFamily}`;
+  ctx.scale(scale, scale);
+  ctx.font = `${font.style} ${font.weight} ${fontSize}px ${font.family}`;
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
   ctx.fillStyle = "black";
 
+  const maxSide = Math.max(canvasWidth, canvasHeight);
   return {
     ctx,
-    canvasSize,
-    gridOuter: new Float64Array(canvasSize * canvasSize),
-    gridInner: new Float64Array(canvasSize * canvasSize),
-    f: new Float64Array(canvasSize),
-    z: new Float64Array(canvasSize + 1),
-    v: new Uint16Array(canvasSize),
+    canvasWidth,
+    canvasHeight,
+    scale,
+    gridOuter: new Float64Array(canvasWidth * canvasHeight),
+    gridInner: new Float64Array(canvasWidth * canvasHeight),
+    f: new Float64Array(maxSide),
+    z: new Float64Array(maxSide + 1),
+    v: new Uint16Array(maxSide),
+  };
+}
+
+/**
+ * Measures a glyph, in pixels at base font size.
+ */
+function measureGlyph(ctx: CanvasRenderingContext2D, text: string) {
+  const metrics = ctx.measureText(text);
+  const glyphTop = Math.ceil(metrics.actualBoundingBoxAscent);
+  // actualBoundingBoxLeft is positive when the glyph extends LEFT of origin
+  const glyphLeft = Math.ceil(metrics.actualBoundingBoxLeft);
+  // Firefox gives a right side that is too short for text that mixes directions
+  const right = needsShaping(text)
+    ? Math.max(metrics.actualBoundingBoxRight, metrics.width)
+    : metrics.actualBoundingBoxRight;
+
+  return {
+    glyphTop,
+    glyphLeft,
+    glyphWidth: Math.max(0, glyphLeft + Math.ceil(right)),
+    glyphHeight: glyphTop + Math.ceil(metrics.actualBoundingBoxDescent),
+    glyphAdvance: metrics.width,
   };
 }
 
@@ -165,24 +235,20 @@ function generateSDFGlyph(
   radius: number,
   cutoff: number,
 ): SDFGlyph {
-  const { ctx, canvasSize } = gen;
+  const { ctx, canvasWidth, canvasHeight, scale } = gen;
 
-  const metrics = ctx.measureText(char);
-  const glyphAdvance = metrics.width;
-  const { actualBoundingBoxAscent, actualBoundingBoxDescent, actualBoundingBoxLeft, actualBoundingBoxRight } = metrics;
+  const metrics = measureGlyph(ctx, char);
+  const { glyphTop, glyphLeft, glyphAdvance } = metrics;
+  const glyphWidth = Math.min(canvasWidth / scale - buffer, metrics.glyphWidth);
+  const glyphHeight = Math.min(canvasHeight / scale - buffer, metrics.glyphHeight);
 
-  const glyphTop = Math.ceil(actualBoundingBoxAscent);
-  // actualBoundingBoxLeft is positive when the glyph extends LEFT of origin
-  const glyphLeft = Math.ceil(actualBoundingBoxLeft);
+  const width = Math.ceil((glyphWidth + 2 * buffer) * scale);
+  const height = Math.ceil((glyphHeight + 2 * buffer) * scale);
 
-  const glyphWidth = Math.max(
-    0,
-    Math.min(canvasSize - buffer, Math.ceil(actualBoundingBoxLeft) + Math.ceil(actualBoundingBoxRight)),
-  );
-  const glyphHeight = Math.min(canvasSize - buffer, glyphTop + Math.ceil(actualBoundingBoxDescent));
-
-  const width = glyphWidth + 2 * buffer;
-  const height = glyphHeight + 2 * buffer;
+  // Area of the canvas that holds the glyph, without the SDF buffer
+  const inset = Math.floor(buffer * scale);
+  const innerWidth = width - 2 * inset;
+  const innerHeight = height - 2 * inset;
 
   const len = Math.max(width * height, 0);
   const data = new Uint8ClampedArray(len);
@@ -195,18 +261,18 @@ function generateSDFGlyph(
   // starting from x=buffer in the image data
   ctx.clearRect(buffer, buffer, glyphWidth, glyphHeight);
   ctx.fillText(char, buffer + glyphLeft, buffer + glyphTop);
-  const imgData = ctx.getImageData(buffer, buffer, glyphWidth, glyphHeight);
+  const imgData = ctx.getImageData(inset, inset, innerWidth, innerHeight);
 
   // Initialize grids
   gridOuter.fill(INF, 0, len);
   gridInner.fill(0, 0, len);
 
-  for (let y = 0; y < glyphHeight; y++) {
-    for (let x = 0; x < glyphWidth; x++) {
-      const a = imgData.data[4 * (y * glyphWidth + x) + 3] / 255;
+  for (let y = 0; y < innerHeight; y++) {
+    for (let x = 0; x < innerWidth; x++) {
+      const a = imgData.data[4 * (y * innerWidth + x) + 3] / 255;
       if (a === 0) continue;
 
-      const j = (y + buffer) * width + x + buffer;
+      const j = (y + inset) * width + x + inset;
 
       if (a === 1) {
         gridOuter[j] = 0;
@@ -220,11 +286,11 @@ function generateSDFGlyph(
   }
 
   edt(gridOuter, 0, 0, width, height, width, gen.f, gen.v, gen.z);
-  edt(gridInner, buffer, buffer, glyphWidth, glyphHeight, width, gen.f, gen.v, gen.z);
+  edt(gridInner, inset, inset, innerWidth, innerHeight, width, gen.f, gen.v, gen.z);
 
   for (let i = 0; i < len; i++) {
     const d = Math.sqrt(gridOuter[i]) - Math.sqrt(gridInner[i]);
-    data[i] = Math.round(255 - 255 * (d / radius + cutoff));
+    data[i] = Math.round(255 - 255 * (d / (radius * scale) + cutoff));
   }
 
   return glyph;
@@ -293,7 +359,8 @@ function edt1d(
 interface FontState {
   descriptor: FontDescriptor;
   generator: SDFGeneratorState;
-  glyphs: Map<number, GlyphMetrics>;
+  /** Glyphs by character, or by text when it needs shaping */
+  glyphs: Map<string, GlyphMetrics>;
 }
 
 /**
@@ -322,7 +389,7 @@ export class SDFAtlasManager extends EventEmitter {
   private fonts: Map<FontKey, FontState> = new Map();
   private textures: ImageData[] = [];
   private cursor: AtlasCursor = { x: 0, y: 0, rowHeight: 0, atlasIndex: 0 };
-  private pendingGlyphs: Array<{ fontKey: FontKey; charCode: number }> = [];
+  private pendingGlyphs: Array<{ fontKey: FontKey; char: string }> = [];
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(options: Partial<SDFAtlasOptions> = {}) {
@@ -360,13 +427,8 @@ export class SDFAtlasManager extends EventEmitter {
       return key;
     }
 
-    const generator = createSDFGenerator(
-      this.options.fontSize,
-      font.family,
-      font.weight,
-      font.style,
-      this.options.buffer,
-    );
+    const { fontSize, buffer } = this.options;
+    const generator = createSDFGenerator(font, fontSize, fontSize + buffer * 4);
 
     this.fonts.set(key, {
       descriptor: font,
@@ -388,12 +450,9 @@ export class SDFAtlasManager extends EventEmitter {
 
     let hasNewGlyphs = false;
 
-    for (const char of text) {
-      const charCode = char.codePointAt(0);
-      if (charCode === undefined) continue;
-
-      if (!fontState.glyphs.has(charCode)) {
-        this.pendingGlyphs.push({ fontKey, charCode });
+    for (const char of splitGlyphs(text)) {
+      if (!fontState.glyphs.has(char)) {
+        this.pendingGlyphs.push({ fontKey, char });
         hasNewGlyphs = true;
       }
     }
@@ -419,12 +478,46 @@ export class SDFAtlasManager extends EventEmitter {
   }
 
   /**
-   * Gets glyph metrics for a character.
+   * Measures a text the way labels are laid out, in pixels at base font size.
+   * Missing characters are added to the atlas. Shaped text is not, as it can be
+   * measured long before it gets displayed, if ever.
    */
-  getGlyph(charCode: number, fontKey: FontKey): GlyphMetrics | undefined {
+  measureGlyphs(text: string, fontKey: FontKey): { width: number; ascent: number; descent: number } {
+    const fontState = this.fonts.get(fontKey);
+    if (!fontState) {
+      throw new Error(`Font "${fontKey}" is not registered.`);
+    }
+
+    if (needsShaping(text) && !fontState.glyphs.has(text)) {
+      const { buffer } = this.options;
+      const { glyphAdvance, glyphTop, glyphHeight } = measureGlyph(fontState.generator.ctx, text);
+      return { width: glyphAdvance, ascent: glyphTop + buffer, descent: glyphHeight - glyphTop + buffer };
+    }
+
+    this.ensureGlyphs(text, fontKey);
+    if (this.hasPendingGlyphs()) this.flush();
+
+    let width = 0;
+    let ascent = 0;
+    let descent = 0;
+    for (const char of splitGlyphs(text)) {
+      const glyph = fontState.glyphs.get(char);
+      if (!glyph) continue;
+      width += glyph.advance;
+      ascent = Math.max(ascent, glyph.bearingY);
+      descent = Math.max(descent, glyph.atlasHeight / glyph.atlasScale - glyph.bearingY);
+    }
+    return { width, ascent, descent };
+  }
+
+  /**
+   * Gets glyph metrics for a character (or its code point), or for a whole text
+   * when it needs shaping.
+   */
+  getGlyph(char: string | number, fontKey: FontKey): GlyphMetrics | undefined {
     const fontState = this.fonts.get(fontKey);
     if (!fontState) return undefined;
-    return fontState.glyphs.get(charCode);
+    return fontState.glyphs.get(typeof char === "number" ? String.fromCodePoint(char) : char);
   }
 
   /**
@@ -507,12 +600,13 @@ export class SDFAtlasManager extends EventEmitter {
 
     const { maxTextureSize, buffer, radius, cutoff } = this.options;
 
-    for (const { fontKey, charCode } of this.pendingGlyphs) {
+    for (const { fontKey, char } of this.pendingGlyphs) {
       const fontState = this.fonts.get(fontKey);
-      if (!fontState || fontState.glyphs.has(charCode)) continue;
+      if (!fontState || fontState.glyphs.has(char)) continue;
 
-      const char = String.fromCodePoint(charCode);
-      const glyph = generateSDFGlyph(fontState.generator, char, buffer, radius, cutoff);
+      const generator = needsShaping(char) ? this.createShapedTextGenerator(char, fontState) : fontState.generator;
+      const { scale } = generator;
+      const glyph = generateSDFGlyph(generator, char, buffer, radius, cutoff);
 
       const glyphWidth = glyph.width;
       const glyphHeight = glyph.height;
@@ -548,7 +642,7 @@ export class SDFAtlasManager extends EventEmitter {
       // to the character origin. The atlas region includes the SDF buffer, so
       // the bearing already accounts for it.
       const metrics: GlyphMetrics = {
-        charCode,
+        charCode: char.codePointAt(0)!,
         width: glyph.glyphWidth,
         height: glyph.glyphHeight,
         bearingX: -glyph.glyphLeft - buffer,
@@ -556,12 +650,13 @@ export class SDFAtlasManager extends EventEmitter {
         advance: glyph.glyphAdvance,
         atlasX: this.cursor.x,
         atlasY: this.cursor.y,
-        atlasWidth: glyphWidth,
-        atlasHeight: glyphHeight,
+        atlasWidth: (glyph.glyphWidth + 2 * buffer) * scale,
+        atlasHeight: (glyph.glyphHeight + 2 * buffer) * scale,
         atlasIndex: this.cursor.atlasIndex,
+        atlasScale: scale,
       };
 
-      fontState.glyphs.set(charCode, metrics);
+      fontState.glyphs.set(char, metrics);
 
       this.cursor.x += glyphWidth + GLYPH_MARGIN;
       this.cursor.rowHeight = Math.max(this.cursor.rowHeight, glyphHeight);
@@ -575,6 +670,20 @@ export class SDFAtlasManager extends EventEmitter {
       textures: this.textures,
       glyphCount: this.getGlyphCount(),
     });
+  }
+
+  /**
+   * Creates a generator with a canvas that fits a shaped text. A text too long
+   * for an atlas page is drawn smaller.
+   */
+  private createShapedTextGenerator(text: string, { descriptor, generator }: FontState): SDFGeneratorState {
+    const { fontSize, buffer, maxTextureSize } = this.options;
+    const { glyphWidth, glyphHeight } = measureGlyph(generator.ctx, text);
+    const width = glyphWidth + 2 * buffer;
+    const height = glyphHeight + 2 * buffer;
+    const scale = Math.min(1, SHAPED_TEXT_FONT_SIZE / fontSize, (maxTextureSize - GLYPH_MARGIN) / width);
+
+    return createSDFGenerator(descriptor, fontSize, Math.ceil(width * scale), Math.ceil(height * scale), scale);
   }
 
   /**

@@ -32,6 +32,7 @@ import {
 } from "../utils";
 import { KIND_REGISTRY, pickingIdOf } from "./interactive-kinds";
 import { LabelGrid, edgeLabelsToDisplayFromNodes } from "./labels";
+import { needsShaping } from "./sdf-atlas";
 import { SigmaInternals } from "./sigma-internals";
 import { DEFAULT_EDGE_LABEL_SIZE, DEFAULT_NODE_DISPLAY_DATA } from "./styles";
 
@@ -96,9 +97,10 @@ export class LabelRenderer<
 
   /**
    * Pre-generate glyphs for all node labels.
-   * Actual label rendering happens per-frame in renderWebGLLabels.
+   * Actual label rendering happens per-frame in renderWebGLLabels, which also
+   * generates the shaped labels, as each of them is a glyph of its own.
    */
-  processWebGLLabels(nodes: string[]): void {
+  processWebGLLabels(nodes: string[], shaped = false): void {
     const { labelProgram, primitives, nodeDataCache } = this.internals;
 
     const defaultLabelFont = primitives?.nodes?.label?.font?.family || "sans-serif";
@@ -108,7 +110,7 @@ export class LabelRenderer<
       const node = nodes[i];
       const data = nodeDataCache[node];
 
-      if (data.visibility === "hidden" || !data.label) continue;
+      if (data.visibility === "hidden" || !data.label || needsShaping(data.label) !== shaped) continue;
 
       const fontString = data.labelFont || defaultLabelFont;
       const existing = textsByFont.get(fontString);
@@ -337,12 +339,15 @@ export class LabelRenderer<
 
     if (this.labelsDirty || this.nodeLabelsBufferDepth !== depth) {
       this.nodeLabelsBufferDepth = depth;
+      const shapedNodes: string[] = [];
       let totalCharacters = 0;
       for (let i = 0, l = visibleNodes.length; i < l; i++) {
         const data = nodeDataCache[visibleNodes[i]];
         totalCharacters += data.label!.length;
+        if (needsShaping(data.label!)) shapedNodes.push(visibleNodes[i]);
       }
 
+      if (shapedNodes.length) this.processWebGLLabels(shapedNodes, true);
       labelProgram.reallocate(totalCharacters);
 
       // TODO: These defaults should come from the styles system
