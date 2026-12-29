@@ -25,51 +25,38 @@ export function getCameraStateToFitViewportToNodes(
 ): CameraState {
   if (!nodes.length) throw new Error("getCameraStateToFitViewportToNodes: There should be at least one node.");
 
-  let groupMinX = Infinity;
-  let groupMaxX = -Infinity;
-  let groupMinY = Infinity;
-  let groupMaxY = -Infinity;
   let groupFramedMinX = Infinity;
   let groupFramedMaxX = -Infinity;
   let groupFramedMinY = Infinity;
   let groupFramedMaxY = -Infinity;
 
-  const graph = sigma.getGraph();
   nodes.forEach((node) => {
     const data = sigma.getNodeDisplayData(node);
     if (!data) throw new Error(`getCameraStateToFitViewportToNodes: Node ${node} not found in sigma's graph.`);
 
-    const { x, y } = graph.getNodeAttributes(node);
     const { x: framedX, y: framedY } = data;
 
-    groupMinX = Math.min(groupMinX, x);
-    groupMaxX = Math.max(groupMaxX, x);
-    groupMinY = Math.min(groupMinY, y);
-    groupMaxY = Math.max(groupMaxY, y);
     groupFramedMinX = Math.min(groupFramedMinX, framedX);
     groupFramedMaxX = Math.max(groupFramedMaxX, framedX);
     groupFramedMinY = Math.min(groupFramedMinY, framedY);
     groupFramedMaxY = Math.max(groupFramedMaxY, framedY);
   });
 
-  const { x, y } = sigma.getCustomBBox() || sigma.getBBox();
-  const graphWidth = x[1] - x[0] || 1;
-  const graphHeight = y[1] - y[0] || 1;
-
   const groupCenterX = (groupFramedMinX + groupFramedMaxX) / 2;
   const groupCenterY = (groupFramedMinY + groupFramedMaxY) / 2;
-  const groupWidth = groupMaxX - groupMinX;
-  const groupHeight = groupMaxY - groupMinY;
+  const groupWidth = groupFramedMaxX - groupFramedMinX;
+  const groupHeight = groupFramedMaxY - groupFramedMinY;
 
-  const { width, height } = sigma.getDimensions();
-  const correction = getCorrectionRatio({ width, height }, { width: graphWidth, height: graphHeight });
+  const dimensions = sigma.getDimensions();
+  const padding = sigma.getStagePadding();
+  const width = dimensions.width - 2 * padding;
+  const height = dimensions.height - 2 * padding;
+  // Pixels per framed graph unit, when the camera ratio is 1:
+  const scale = Math.min(width, height) * getCorrectionRatio(dimensions, sigma.getGraphDimensions());
   const camera = sigma.getCamera();
   // A group without width or height fits by its other side, and a single point keeps the current zoom:
   const ratio =
-    groupWidth || groupHeight
-      ? ((groupHeight / groupWidth < height / width ? groupWidth : groupHeight) / Math.max(graphWidth, graphHeight)) *
-        correction
-      : camera.ratio;
+    groupWidth || groupHeight ? Math.max((groupWidth * scale) / width, (groupHeight * scale) / height) : camera.ratio;
 
   return {
     ...camera.getState(),
