@@ -80,6 +80,55 @@ describe("@sigma/utils", () => {
       });
     });
 
+    test.for([
+      { shape: "wide group in a wide viewport", width: 400, height: 200, x: 40, y: 10 },
+      { shape: "tall group in a wide viewport", width: 400, height: 200, x: 10, y: 40 },
+      { shape: "wide group in a tall viewport", width: 200, height: 400, x: 40, y: 10 },
+      { shape: "tall group in a tall viewport", width: 200, height: 400, x: 10, y: 40 },
+    ])("it should fill the viewport with a $shape", ({ width, height, x, y }) => {
+      const graph = new Graph();
+      graph.import(GRAPH);
+      graph.addNode("n5", { x, y, size: 5 });
+      const container = createElement("div", { width: `${width}px`, height: `${height}px` });
+      document.body.append(container);
+      const sigma = new Sigma(graph, container);
+
+      sigma.getCamera().setState(getCameraStateToFitViewportToNodes(sigma, ["n1", "n5"]));
+      sigma.refresh();
+
+      const a = sigma.graphToViewport({ x: 0, y: 0 });
+      const b = sigma.graphToViewport({ x, y });
+      const padding = sigma.getStagePadding();
+      const usedWidth = Math.abs(b.x - a.x) / (width - 2 * padding);
+      const usedHeight = Math.abs(b.y - a.y) / (height - 2 * padding);
+      expect(Math.max(usedWidth, usedHeight)).toBeCloseTo(1);
+
+      sigma.kill();
+      container.remove();
+    });
+
+    test("it should work when styles read positions from other attributes", () => {
+      const graph = new Graph();
+      graph.addNode("n1", { lng: 0, lat: 0 });
+      graph.addNode("n2", { lng: 20, lat: 20 });
+      graph.addNode("n3", { lng: 40, lat: 40 });
+      const container = createElement("div", { width: "100px", height: "100px" });
+      document.body.append(container);
+      const sigma = new Sigma(graph, container, {
+        styles: { nodes: { x: { attribute: "lng" }, y: { attribute: "lat" }, size: 5 } },
+      });
+
+      expect(getCameraStateToFitViewportToNodes(sigma, ["n1", "n2"])).toEqual({
+        x: 0.25,
+        y: 0.25,
+        ratio: 0.5,
+        angle: 0,
+      });
+
+      sigma.kill();
+      container.remove();
+    });
+
     test<SigmaTestContext>("it should work when sigma has a custom bounding box", ({ sigma }) => {
       sigma.getGraph().import({
         nodes: [
