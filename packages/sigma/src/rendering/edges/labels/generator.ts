@@ -127,7 +127,7 @@ in vec4 a_charDims;         // (charSize.x, charSize.y, charOffset.x, charOffset
 in vec4 a_texCoords;        // (x, y, width, height) in atlas pixels
 
 // Label parameters
-in vec2 a_labelParams;      // (margin, atlas layer)
+in vec3 a_labelParams;      // (margin, atlas layer, is sliced)
 
 // Appearance
 in vec4 a_color;            // Character color (RGBA, normalized)
@@ -258,6 +258,11 @@ ${textureFetch.varyingAssignments}
   vec2 charOffset = a_charDims.zw;
   float margin = a_labelParams.x;
 
+  // Point of the quad that is placed on the path, from 0 (left) to 1 (right).
+  // Characters are placed by their center. Slices of a shaped text are placed by
+  // their sides, so that they share them, and stay joined when the path bends.
+  float anchor = a_labelParams.z > 0.5 ? a_quadCorner.x : 0.5;
+
   // -------------------------------------------------------------------------
   // Compute pixel-to-graph and label-size-to-graph conversions
   // -------------------------------------------------------------------------
@@ -318,8 +323,8 @@ ${textureFetch.varyingAssignments}
   // Reversed labels lay their characters out from target to source
   float readingSign = ${keepUpright ? "screenDir" : "1.0"};
 
-  // Character center position relative to label center (on centerline, before curvature adjustment)
-  float charCenterOffset = readingSign * (charOffsetWebGL + charAdvanceWebGL * 0.5 - textWidthWebGL * 0.5);
+  // Character anchor position relative to label center (on centerline, before curvature adjustment)
+  float charCenterOffset = readingSign * (charOffsetWebGL + charAdvanceWebGL * anchor - textWidthWebGL * 0.5);
 
   // -------------------------------------------------------------------------
   // Step 6: Compute perpendicular offset based on position mode
@@ -496,8 +501,8 @@ ${textureFetch.varyingAssignments}
   // bearingX/bearingY already include the SDF buffer.
   vec2 charOffsetPixels = charOffset * fontScale;
 
-  // The character's local X offset from pathPos (which is at character center)
-  float charLocalX = -charAdvance * 0.5 * fontScale;
+  // The character's local X offset from pathPos (which is at character anchor)
+  float charLocalX = -charAdvance * anchor * fontScale;
 
   // Build quad position:
   // - Start at character origin (charLocalX on X axis, 0 on Y axis = baseline)
@@ -559,10 +564,10 @@ ${hasBorder ? "  v_borderColor = a_borderColor;\n  v_borderColor.a *= bias;\n  v
   // Convert fade width from pixels to WebGL units
   float fadeWidthWebGL = FADE_WIDTH_PIXELS * pixelToGraph;
 
-  // Compute the arc position of THIS VERTEX (not just character center)
+  // Compute the arc position of THIS VERTEX (not just character anchor)
   // The quad extends from charCenter - advance/2 to charCenter + advance/2
   // a_quadCorner.x is 0 for left edge, 1 for right edge
-  float vertexLocalOffset = readingSign * (a_quadCorner.x - 0.5) * charAdvanceWebGL;
+  float vertexLocalOffset = readingSign * (a_quadCorner.x - anchor) * charAdvanceWebGL;
   float vertexArcOffset = charCenterOffset + vertexLocalOffset;
 
   // Compute distance from body edges (positive = inside body, negative = outside)

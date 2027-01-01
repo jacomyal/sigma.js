@@ -18,7 +18,7 @@
  */
 import { Attributes } from "graphology-types";
 
-import { DEFAULT_SDF_ATLAS_OPTIONS, GlyphMetrics, SDFAtlasManager } from "../../../core/sdf-atlas";
+import { DEFAULT_SDF_ATLAS_OPTIONS, GlyphMetrics, SDFAtlasManager, splitGlyphs } from "../../../core/sdf-atlas";
 import type Sigma from "../../../sigma";
 import type { LabelDisplayData, RenderParams } from "../../../types";
 import { floatColor, getPixelRatio } from "../../../utils";
@@ -256,22 +256,15 @@ export function createLabelProgram<
       let maxAscent = 0;
       let maxDescent = 0;
 
-      for (const char of text) {
-        const charCode = char.codePointAt(0);
-        if (charCode === undefined) {
-          glyphs.push(undefined);
-          xOffsets.push(xOffset);
-          continue;
-        }
-
-        const glyph = this.atlasManager.getGlyph(charCode, fontKey);
+      for (const char of splitGlyphs(text)) {
+        const glyph = this.atlasManager.getGlyph(char, fontKey);
         glyphs.push(glyph);
         xOffsets.push(xOffset);
 
         if (glyph) {
           xOffset += glyph.advance;
           maxAscent = Math.max(maxAscent, glyph.bearingY);
-          maxDescent = Math.max(maxDescent, glyph.atlasHeight - glyph.bearingY);
+          maxDescent = Math.max(maxDescent, glyph.atlasHeight / glyph.atlasScale - glyph.bearingY);
         }
       }
 
@@ -330,6 +323,7 @@ export function createLabelProgram<
 
       // Scale factor: atlas glyphs are rendered at atlasFontSize, scale to requested size
       const scale = labelData.size / this.atlasFontSize;
+      const quadScale = scale / glyph.atlasScale;
 
       // -----------------------------------------------------------------------
       // Write vertex attributes to buffer
@@ -348,8 +342,8 @@ export function createLabelProgram<
       floats[i++] = -glyph.bearingY * scale;
 
       // a_charSize: Character quad dimensions (pixels)
-      floats[i++] = glyph.atlasWidth * scale;
-      floats[i++] = glyph.atlasHeight * scale;
+      floats[i++] = glyph.atlasWidth * quadScale;
+      floats[i++] = glyph.atlasHeight * quadScale;
 
       // a_texCoords: Glyph location in atlas texture (pixels)
       floats[i++] = glyph.atlasX;
@@ -516,33 +510,13 @@ export function createLabelProgram<
       fontSize: number,
       fontKey?: string,
     ): { width: number; height: number; textHeight: number } {
-      const actualFontKey = fontKey || this.defaultFontKey;
-
-      this.atlasManager.ensureGlyphs(text, actualFontKey);
-      if (this.atlasManager.hasPendingGlyphs()) {
-        this.atlasManager.flush();
-      }
-
-      let totalWidth = 0;
-      let maxAscent = 0;
-      let maxDescent = 0;
-      for (const char of text) {
-        const charCode = char.codePointAt(0);
-        if (charCode === undefined) continue;
-        const glyph = this.atlasManager.getGlyph(charCode, actualFontKey);
-        if (glyph) {
-          totalWidth += glyph.advance;
-          maxAscent = Math.max(maxAscent, glyph.bearingY);
-          maxDescent = Math.max(maxDescent, glyph.atlasHeight - glyph.bearingY);
-        }
-      }
-
+      const { width, ascent, descent } = this.atlasManager.measureGlyphs(text, fontKey || this.defaultFontKey);
       const scale = fontSize / this.atlasFontSize;
 
       // - height is the font size (line box)
-      // - textHeight is the actual glyph extent (maxAscent + maxDescent), used
-      //   to vertically center the label box on text.
-      return { width: totalWidth * scale, height: fontSize, textHeight: (maxAscent + maxDescent) * scale };
+      // - textHeight is the actual glyph extent (ascent + descent), used to
+      //   vertically center the label box on text.
+      return { width: width * scale, height: fontSize, textHeight: (ascent + descent) * scale };
     }
 
     /**
